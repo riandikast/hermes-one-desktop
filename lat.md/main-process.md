@@ -52,6 +52,12 @@ Menu, updater, and context-menu behavior live in focused modules.
 
 Release builds keep a Help-menu Developer Tools toggle as a production diagnostics escape hatch without changing renderer sandbox or Node isolation.
 
+## Gateway restart supervision
+
+An in-band gateway restart (Telegram `/restart`, `hermes gateway restart`) drains and exits with code 75 — "supervisor, restart me". The Windows launcher is a one-shot run with no loop, so the desktop supervises instead.
+
+While the api server is down, [[src/main/hermes.ts#startHealthPolling]] respawns the gateway when gateway_state.json says `restart_requested`. [[src/main/gateway-supervisor.ts#shouldAutoRestartGateway]] holds the guards: a 30 s cooldown, never while the api answers, a restart is in flight, the pidfile PID lives, or no restart was requested — an intentional stop or a crash stays down. [[src/main/gateway-supervisor.test.ts]] covers the decision and state parsing.
+
 ## IPC Registry
 
 Renderer IPC handlers are isolated from app bootstrap so the registry can be split by domain.

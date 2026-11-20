@@ -1,4 +1,5 @@
 import { ChildProcess, spawn } from "child_process";
+import { readGatewayRestartRequested, shouldAutoRestartGateway } from "./gateway-supervisor";
 import { randomUUID } from "crypto";
 import {
   existsSync,
@@ -3157,6 +3158,8 @@ export async function sendMessage(
 // Lazy init — called on first sendMessage or gateway start
 let _initialized = false;
 let _healthCheckInterval: ReturnType<typeof setInterval> | null = null;
+/** Last auto-respawn per profile, for the supervisor cooldown. */
+const lastAutoRespawnAt = new Map<string, number>();
 
 function ensureInitialized(): void {
   if (_initialized) return;
@@ -3172,12 +3175,47 @@ function startHealthPolling(): void {
   if (_healthCheckInterval) return;
   _healthCheckInterval = setInterval(async () => {
     apiServerAvailable = await isApiServerReady();
-    // Stop polling once API is confirmed available — only re-check on demand
-    if (apiServerAvailable && _healthCheckInterval) {
-      clearInterval(_healthCheckInterval);
-      _healthCheckInterval = null;
-    }
+    // Polling stays alive while healthy so a LATER gateway death is noticed
+    // (an in-band restart exits cleanly; the old self-clearing loop only ever
+    // ran while the api was down).
+    if (!apiServerAvailable) await superviseGatewayRestart();
   }, 15000);
+}
+
+/**
+ * Respawn the gateway after an in-band restart request (Telegram `/restart`,
+ * `hermes gateway restart`): the gateway drains and exits with code 75,
+ * expecting a service supervisor — and the Windows launcher is a one-shot run
+ * with no loop, so without this the gateway stayed down until a manual start
+ * (2026-11-20: dead from 08:19 to 08:39). gateway_state.json carries
+ * `restart_requested`; an intentional stop or a crash leaves it false.
+ */
+async function superviseGatewayRestart(): Promise<void> {
+  if (isRemoteMode()) return;
+  const profile: string | undefined = undefined; // same scope as the health probe: the active profile
+  const key = profileKey(profile);
+  const entry = readPidFileEntry(profile);
+  const pid = entry?.pid ?? null;
+  if (
+    !shouldAutoRestartGateway({
+      apiReady: apiServerAvailable === true,
+      pid,
+      pidAlive: pid != null && pidIsAliveAs(pid, GATEWAY_IMAGE_PREFIXES),
+      restartRequested: readGatewayRestartRequested(),
+      restartInFlight: gatewayRestartByProfile.has(key),
+      msSinceLastRespawn: Date.now() - (lastAutoRespawnAt.get(key) ?? Number.NEGATIVE_INFINITY),
+    })
+  ) {
+    return;
+  }
+  lastAutoRespawnAt.set(key, Date.now());
+  console.error(
+    `[gateway:${key}] Gateway exited for an in-band restart request with no service supervisor — respawning`,
+  );
+  const result = startGatewayDetailed(profile);
+  if (!result.success && !result.alreadyRunning) {
+    console.error(`[gateway:${key}] Auto-restart failed: ${result.error ?? "unknown error"}`);
+  }
 }
 
 export function stopHealthPolling(): void {
