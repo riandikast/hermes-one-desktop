@@ -26832,6 +26832,7 @@ body:has(.shell-vibrant),
 }
 .cap-catalog {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 10px;
   min-height: 0;
@@ -26912,6 +26913,10 @@ body:has(.shell-vibrant),
 .cap-catalog-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  /* auto row sizing collapses to 0 inside this overflow container (flex-item
+     cards with overflow:hidden report no content contribution), so rows are
+     pinned to min-content. */
+  grid-auto-rows: min-content;
   gap: 12px;
   align-content: start;
   overflow-y: auto;

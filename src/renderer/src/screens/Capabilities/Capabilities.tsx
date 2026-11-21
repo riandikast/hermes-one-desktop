@@ -903,7 +903,9 @@ export default function Capabilities({
     }
   }, [profile]);
 
-  const searchVisible = tab !== "mcp";
+  // The catalog browser carries its own search (like the official page), so
+  // the page-level one would duplicate it on the plugins tab.
+  const searchVisible = tab !== "mcp" && !(tab === "plugins" && pluginView === "catalog");
 
   return (
     <div className="cap-container">
