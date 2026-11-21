@@ -26,6 +26,12 @@ The Plugins tab mirrors the official desktop's Capabilities → Plugins subpage 
 
 Rows for user installs can be removed; bundled ones cannot.
 
+## Catalog browser
+
+The Plugins tab's default half is the curated catalog browser — the official desktop's Capabilities → Plugins card catalog: search, tier chips, category chips, sorting, a card grid and a detail dialog with Install/Reinstall.
+
+The feed is the same document the official browser renders: [[src/main/plugin-catalog.ts#fetchPluginCatalog]] fetches `nousresearch.github.io/hermes-agent/docs/api/plugins.json` in the main process (the public domain 301s without CORS), caches it on disk for 6 h and serves a stale cache with `stale: true` when the host is down. Install goes through [[src/main/dashboard-plugins.ts#manageDashboardPlugin]] as `plugins.manage install {catalog_name, enable, force}` (120 s timeout) — the same RPC and parameters as the official install dialog. [[src/renderer/src/screens/Capabilities/PluginCatalog.tsx]] renders the browser; [[src/main/plugin-catalog.test.ts]] and [[src/renderer/src/screens/Capabilities/PluginCatalog.test.tsx]] cover the cache, parsing and the install flows.
+
 Plugin state is not on the dashboard HTTP surface, so [[src/main/dashboard-rpc.ts#dashboardRpc]] opens a short-lived authenticated WebSocket (`/api/ws?token=…`) and sends one JSON-RPC 2.0 frame — the same channel the chat transport uses. [[src/main/dashboard-plugins.ts#listDashboardPlugins]] calls `plugins.manage {action:"list"}`; writes go through [[src/main/dashboard-plugins.ts#manageDashboardPlugin]], which allow-lists `toggle`, `update`, `update_all` and `remove` (install/inspect flows stay in the CLI and official desktop). [[src/shared/plugins.ts#parseDashboardPlugins]] maps the snake_case rows, derives user/bundled counts when the gateway omits them and keeps missing arrays empty.
 
 The renderer loads the list lazily on first visit, re-reads it after every write instead of patching optimistically, and keeps the last list on screen when a request fails so the error surfaces without an empty table. Bundled plugins never show Remove; rows whose status is not `enabled` render dimmed with the toggle off.

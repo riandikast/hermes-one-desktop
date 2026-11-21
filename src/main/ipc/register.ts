@@ -100,6 +100,8 @@ import {
   mediaFileExists,
 } from "../media";
 import { gitIgnoreEdit, gitIgnoreList, gitIgnoreAddMany } from "../git-ignore";
+import { fetchPluginCatalog } from "../plugin-catalog";
+import { profileHome as pluginCatalogHome } from "../utils";
 import { gitBranches, gitBranchChange, gitRemoteAdd, gitRemoteRename, gitRemoteSetUrl, gitBranchUpstream } from "../git-branches";
 import { gitStashList, gitStashCreate, gitStashApply, gitStashDrop, gitStashDiff } from "../git-stash";
 import { gitStashFiles, gitStashFileDiff, gitStashRestoreFiles, gitStashDeleteFiles } from "../git-stash-files";
@@ -4147,6 +4149,11 @@ export function registerIpcHandlers(context: IpcContext): void {
   // Agent plugins (Capabilities → Plugins)
   ipcMain.handle("list-plugins", (_event, profile?: string) =>
     listDashboardPlugins(profile),
+  );
+  ipcMain.handle(
+    "plugin-catalog-list",
+    (_event, profile?: string, force?: boolean) =>
+      fetchPluginCatalog({ home: pluginCatalogHome(profile), force: force === true }),
   );
   ipcMain.handle(
     "manage-plugin",

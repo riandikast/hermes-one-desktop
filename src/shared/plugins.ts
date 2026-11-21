@@ -41,7 +41,14 @@ export interface DashboardPluginList {
 }
 
 /** Actions the desktop may ask for; install/inspect stay CLI/desktop-app owned. */
-export const PLUGIN_ACTIONS = ["list", "toggle", "update", "update_all", "remove"] as const;
+export const PLUGIN_ACTIONS = [
+  "list",
+  "toggle",
+  "install",
+  "update",
+  "update_all",
+  "remove",
+] as const;
 export type PluginAction = (typeof PLUGIN_ACTIONS)[number];
 
 export interface PluginManageResult {
@@ -140,4 +147,84 @@ export function pluginUpdateLabel(plugin: DashboardPlugin): string {
       : plugin.updateTarget;
   }
   return plugin.catalogTier ? `catalog ${plugin.catalogTier}` : "";
+}
+
+/**
+ * One row of the curated plugin catalog feed
+ * (`https://nousresearch.github.io/hermes-agent/docs/api/plugins.json`) — the
+ * same document the official desktop's catalog browser renders and the same
+ * names `plugins.manage install {catalog_name}` resolves pins from.
+ */
+export interface PluginCatalogEntry {
+  name: string;
+  /** The description's first sentence: what the plugin does, in one line. */
+  summary: string;
+  description: string;
+  /** official | verified | community */
+  tier: string;
+  category: string;
+  maintainer: string;
+  repo: string;
+  /** Reviewed pin the backend installs at (40-hex when the feed is well-formed). */
+  sha: string;
+  subdir: string;
+  version: string;
+  image: string;
+  docsUrl: string;
+  stars: number | null;
+  updatedAt: string;
+}
+
+export interface PluginCatalogList {
+  entries: PluginCatalogEntry[];
+  /** ISO time the cache was fetched; present even for stale fallbacks. */
+  fetchedAt: string;
+  /** True when the live fetch failed and an older cached feed is served. */
+  stale: boolean;
+}
+
+const CATALOG_TEXT = (value: unknown, fallback = ""): string =>
+  typeof value === "string" ? value : fallback;
+
+export function parsePluginCatalogEntry(value: unknown): PluginCatalogEntry | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const name = CATALOG_TEXT(row.name).trim();
+  if (!name) return null;
+  const description = CATALOG_TEXT(row.description);
+  const summary = CATALOG_TEXT(row.summary) || description.split(/(?<=[.!?])\s/)[0] || description;
+  return {
+    name,
+    summary,
+    description,
+    tier: CATALOG_TEXT(row.tier, "community"),
+    category: CATALOG_TEXT(row.category),
+    maintainer: CATALOG_TEXT(row.maintainer),
+    repo: CATALOG_TEXT(row.repo),
+    sha: CATALOG_TEXT(row.sha),
+    subdir: CATALOG_TEXT(row.subdir),
+    version: CATALOG_TEXT(row.version),
+    image: CATALOG_TEXT(row.image),
+    docsUrl: CATALOG_TEXT(row.docsUrl),
+    stars: typeof row.stars === "number" && Number.isFinite(row.stars) ? row.stars : null,
+    updatedAt: CATALOG_TEXT(row.updatedAt),
+  };
+}
+
+/** Parses the catalog feed; tolerates {plugins: [...]} and bare arrays. */
+export function parsePluginCatalog(value: unknown): PluginCatalogEntry[] {
+  const rows = Array.isArray(value)
+    ? value
+    : value && typeof value === "object" && Array.isArray((value as { plugins?: unknown }).plugins)
+      ? (value as { plugins: unknown[] }).plugins
+      : [];
+  const seen = new Set<string>();
+  const entries: PluginCatalogEntry[] = [];
+  for (const row of rows) {
+    const entry = parsePluginCatalogEntry(row);
+    if (!entry || seen.has(entry.name)) continue;
+    seen.add(entry.name);
+    entries.push(entry);
+  }
+  return entries;
 }

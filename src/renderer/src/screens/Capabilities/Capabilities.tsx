@@ -17,8 +17,10 @@ import {
   isPluginEnabled,
   pluginUpdateLabel,
   type DashboardPlugin,
+  type PluginCatalogEntry,
   type PluginAction,
 } from "../../../../shared/plugins";
+import { PluginCatalog } from "./PluginCatalog";
 
 export type CapabilityTab = "skills" | "toolsets" | "plugins" | "mcp" | "hub";
 
@@ -291,6 +293,10 @@ export default function Capabilities({
   const [pluginBusy, setPluginBusy] = useState<string | null>(null);
   const [pluginError, setPluginError] = useState("");
   const [pluginMessage, setPluginMessage] = useState("");
+  // The Plugins tab mirrors the official desktop's two halves: installed-plugin
+  // management (their Plugins tab) and the curated catalog browser (their
+  // catalog page). Installed stays the default like the official tab split.
+  const [pluginView, setPluginView] = useState<"catalog" | "installed">("installed");
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -509,6 +515,44 @@ export default function Capabilities({
       );
     },
     [runPluginAction, t],
+  );
+
+  const handleInstallCatalogPlugin = useCallback(
+    async (
+      entry: PluginCatalogEntry,
+      options: { enable: boolean; force: boolean },
+    ): Promise<void> => {
+      setPluginBusy(entry.name);
+      setPluginError("");
+      setPluginMessage("");
+      try {
+        const result = await window.hermesAPI.managePlugin(
+          "install",
+          {
+            catalog_name: entry.name,
+            enable: options.enable,
+            force: options.force,
+          },
+          profile,
+        );
+        setPluginMessage(
+          result.restartRequired
+            ? t("capabilities.plugins.restartRequired", {
+                defaultValue: `${entry.name} installed. Restart Hermes to load it in every process.`,
+              })
+            : t("capabilities.plugins.installed", {
+                defaultValue: `${entry.name} installed.`,
+              }),
+        );
+        setPluginView("installed");
+      } catch (err) {
+        setPluginError(err instanceof Error ? err.message : String(err));
+      } finally {
+        await loadPlugins();
+        setPluginBusy(null);
+      }
+    },
+    [loadPlugins, profile, t],
   );
 
   const filteredPlugins = useMemo(() => {
@@ -1286,6 +1330,26 @@ export default function Capabilities({
               })}
             </span>
             <div className="cap-plugins-actions">
+              <div className="cap-view-switch" role="tablist" aria-label="Plugin view">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={pluginView === "catalog"}
+                  className={`cap-view-switch-btn ${pluginView === "catalog" ? "active" : ""}`}
+                  onClick={() => setPluginView("catalog")}
+                >
+                  Catalog
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={pluginView === "installed"}
+                  className={`cap-view-switch-btn ${pluginView === "installed" ? "active" : ""}`}
+                  onClick={() => setPluginView("installed")}
+                >
+                  Installed
+                </button>
+              </div>
               {pluginUpdates > 0 && (
                 <button
                   type="button"
@@ -1322,7 +1386,14 @@ export default function Capabilities({
           {pluginError && <div className="cap-error">{pluginError}</div>}
           {pluginMessage && <div className="tools-success">{pluginMessage}</div>}
 
-          {pluginsLoading && plugins.length === 0 ? (
+          {pluginView === "catalog" ? (
+            <PluginCatalog
+              profile={profile}
+              installed={plugins}
+              busy={pluginBusy}
+              onInstall={handleInstallCatalogPlugin}
+            />
+          ) : pluginsLoading && plugins.length === 0 ? (
             <div className="cap-state">
               <OrbLoader state="searching" size={56} />
             </div>

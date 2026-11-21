@@ -37,7 +37,7 @@ export async function manageDashboardPlugin(
     "plugins.manage",
     { action: valid, ...fields },
     profile,
-    valid === "update_all" ? 120_000 : 60_000,
+    valid === "update_all" || valid === "install" ? 120_000 : 60_000,
   );
   const result = parsePluginManageResult(raw);
   if (result.ok === false) {

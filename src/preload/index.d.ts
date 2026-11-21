@@ -315,6 +315,10 @@ interface HermesAPI {
   ) => Promise<import("../main/model-extras").MoaConfig>;
   getFallbackProviders: (profile?: string) => Promise<import("../main/model-extras").FallbackEntry[]>;
   listPlugins: (profile?: string) => Promise<import("../shared/plugins").DashboardPluginList>;
+  getPluginCatalog: (
+    profile?: string,
+    force?: boolean,
+  ) => Promise<import("../shared/plugins").PluginCatalogList>;
   managePlugin: (
     action: import("../shared/plugins").PluginAction,
     fields?: Record<string, unknown>,
