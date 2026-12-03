@@ -47,16 +47,17 @@ export default function PetSettings({ profile }: { profile?: string }): React.JS
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
+  const bridgeReady = typeof window.hermesAPI.getPetGallery === "function";
   useEffect(() => {
     let cancelled = false;
     setLoadError(false);
-    // A missing bridge (older preload) reads as "unavailable", like a stopped backend.
-    Promise.resolve()
-      .then(() => window.hermesAPI.getPetGallery(profile))
+    if (!bridgeReady) return; // Older preload: say "rebuild" instead of blaming Hermes.
+    window.hermesAPI
+      .getPetGallery(profile)
       .then((next) => { if (!cancelled) setGallery(next); })
       .catch(() => { if (!cancelled) setLoadError(true); });
     return () => { cancelled = true; };
-  }, [profile]);
+  }, [profile, bridgeReady]);
 
   const shown = useMemo(
     () => (gallery ? rankPets(gallery.pets, gallery.active, query).slice(0, RENDER_CAP) : []),
@@ -69,13 +70,14 @@ export default function PetSettings({ profile }: { profile?: string }): React.JS
     try {
       await window.hermesAPI.selectPet(slug, profile);
       setGallery((prev) => prev && {
+        ...prev,
         enabled: true,
         active: slug,
         pets: prev.pets.map((pet) => (pet.slug === slug ? { ...pet, installed: true } : pet)),
       });
       notifyPetChanged();
-    } catch {
-      setError(`Could not adopt ${slug}.`);
+    } catch (error) {
+      setError(error instanceof Error && error.message ? error.message : `Could not adopt ${slug}.`);
     } finally {
       setBusy(null);
     }
@@ -99,8 +101,8 @@ export default function PetSettings({ profile }: { profile?: string }): React.JS
       await window.hermesAPI.disablePet(profile);
       setGallery((prev) => prev && { ...prev, enabled: false });
       notifyPetChanged();
-    } catch {
-      setError("Could not turn the pet off.");
+    } catch (error) {
+      setError(error instanceof Error && error.message ? error.message : "Could not turn the pet off.");
     } finally {
       setBusy(null);
     }
@@ -135,8 +137,12 @@ export default function PetSettings({ profile }: { profile?: string }): React.JS
           spellCheck={false}
         />
         <div className="pet-gallery" role="list" aria-busy={!gallery && !loadError}>
-          {loadError ? (
-            <p className="pet-gallery-note">Pets are unavailable until Hermes is running.</p>
+          {(loadError || !bridgeReady) ? (
+            <p className="pet-gallery-note">
+              {bridgeReady
+                ? "Pets are unavailable until Hermes is running."
+                : "Pets need a Hermes rebuild and restart to appear here."}
+            </p>
           ) : !gallery ? (
             <p className="pet-gallery-note"><Loader2 size={14} className="animate-spin" aria-hidden /> Loading pets…</p>
           ) : shown.length === 0 ? (
@@ -169,6 +175,11 @@ export default function PetSettings({ profile }: { profile?: string }): React.JS
             })
           )}
         </div>
+        {gallery?.degraded && (
+          <p className="pet-gallery-note">
+            Showing installed pets — the pet gallery is unreachable ({gallery.degraded}).
+          </p>
+        )}
         {error && <p className="pet-gallery-error" role="alert">{error}</p>}
       </div>
     </div>

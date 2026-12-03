@@ -1,4 +1,4 @@
-import { readFile, realpath, stat } from "fs/promises";
+import { readFile, readdir, realpath, stat } from "fs/promises";
 import { extname, join, relative, isAbsolute } from "path";
 import { getConfigValue } from "./config";
 import { dashboardRpc } from "./dashboard-rpc";
@@ -56,6 +56,8 @@ export interface PetGallery {
   enabled: boolean;
   active: string;
   pets: PetGalleryEntry[];
+  /** Set when the gateway could not be reached and only installed pets are listed. */
+  degraded?: string;
 }
 
 /*
@@ -69,7 +71,59 @@ function assertSlug(slug: unknown): string {
   return slug;
 }
 
+/**
+ * Installed pets straight from disk — the offline shape of `pet.gallery`.
+ * Used when the gateway is unreachable so the picker still shows what exists.
+ */
+async function localPetGallery(profile?: string): Promise<PetGallery> {
+  const slug = getConfigValue("display.pet.slug", profile)?.trim() ?? "";
+  const pets: PetGalleryEntry[] = [];
+  const dir = join(profileHome(profile), "pets");
+  let names: string[] = [];
+  try {
+    names = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name);
+  } catch {
+    /* no pets dir */
+  }
+  for (const name of names) {
+    if (!SLUG.test(name)) continue;
+    try {
+      const manifest = JSON.parse(await readFile(join(dir, name, "pet.json"), "utf-8")) as Record<string, unknown>;
+      const sheet = typeof manifest.spritesheetPath === "string" ? manifest.spritesheetPath : "";
+      if (!MIME[extname(sheet).toLowerCase()]) continue;
+      pets.push({
+        slug: name,
+        displayName: typeof manifest.displayName === "string" && manifest.displayName.trim() ? manifest.displayName.trim() : name,
+        installed: true,
+        curated: false,
+        spritesheetUrl: "",
+      });
+    } catch {
+      /* unreadable pet folder */
+    }
+  }
+  return { enabled: getConfigValue("display.pet.enabled", profile) === "true", active: slug, pets };
+}
+
 export async function getPetGallery(profile?: string): Promise<PetGallery> {
+  let remote: PetGallery;
+  try {
+    remote = await remoteGallery(profile);
+  } catch (error) {
+    // Never dead: installed pets come from disk even with the gateway down.
+    const local = await localPetGallery(profile);
+    return { ...local, degraded: error instanceof Error && error.message ? error.message : "pet gallery unreachable" };
+  }
+  // The manifest fetch can fail server-side; installed pets still belong in the list.
+  if (!remote.pets.some((pet) => pet.installed)) {
+    const local = await localPetGallery(profile);
+    const seen = new Set(remote.pets.map((pet) => pet.slug));
+    return { ...remote, pets: [...remote.pets, ...local.pets.filter((pet) => !seen.has(pet.slug))] };
+  }
+  return remote;
+}
+
+async function remoteGallery(profile?: string): Promise<PetGallery> {
   const raw = await dashboardRpc<Record<string, unknown>>("pet.gallery", {}, profile, 60_000);
   const pets = (Array.isArray(raw?.pets) ? raw.pets : []).flatMap((item): PetGalleryEntry[] => {
     if (!item || typeof item !== "object") return [];

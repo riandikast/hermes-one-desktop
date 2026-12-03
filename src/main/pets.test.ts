@@ -26,6 +26,46 @@ describe("pet gallery RPCs", () => {
     expect(rpc).toHaveBeenLastCalledWith("pet.gallery", {}, "work", 60_000);
   });
 
+  it("falls back to installed pets from disk when the gateway is down", async () => {
+    home = mkdtempSync(join(tmpdir(), "pets-local-"));
+    config["display.pet.enabled"] = "true";
+    config["display.pet.slug"] = "cedar-bot";
+    mkdirSync(join(home, "pets", "cedar-bot"), { recursive: true });
+    writeFileSync(join(home, "pets", "cedar-bot", "pet.json"), JSON.stringify({ displayName: "Cedar Bot", spritesheetPath: "spritesheet.webp" }));
+    writeFileSync(join(home, "pets", "cedar-bot", "spritesheet.webp"), "sheet");
+    rpc.mockRejectedValueOnce(new Error("Hermes dashboard could not be started."));
+    await expect(getPetGallery()).resolves.toEqual({
+      enabled: true,
+      active: "cedar-bot",
+      degraded: "Hermes dashboard could not be started.",
+      pets: [{ slug: "cedar-bot", displayName: "Cedar Bot", installed: true, curated: false, spritesheetUrl: "" }],
+    });
+  });
+
+  it("merges local installs when the manifest returns nothing installed", async () => {
+    rpc.mockResolvedValueOnce({ enabled: true, active: "", pets: [
+      { slug: "boxcat", displayName: "Box Cat", installed: false, curated: true, spritesheetUrl: "https://x/b.webp" },
+    ] });
+    const gallery = await getPetGallery();
+    expect(gallery.degraded).toBeUndefined();
+    expect(gallery.pets.map((pet) => pet.slug)).toEqual(["boxcat", "cedar-bot"]);
+    expect(gallery.pets[1]).toMatchObject({ installed: true, curated: false });
+  });
+
+  it("skips folders without a usable manifest", async () => {
+    home = mkdtempSync(join(tmpdir(), "pets-local-"));
+    config["display.pet.slug"] = "";
+    mkdirSync(join(home, "pets", "cedar-bot"), { recursive: true });
+    writeFileSync(join(home, "pets", "cedar-bot", "pet.json"), JSON.stringify({ displayName: "Cedar Bot", spritesheetPath: "spritesheet.webp" }));
+    rpc.mockRejectedValueOnce(new Error("down"));
+    mkdirSync(join(home, "pets", "broken"), { recursive: true });
+    mkdirSync(join(home, "pets", ".thumbs"), { recursive: true });
+    writeFileSync(join(home, "pets", "broken", "pet.json"), "{ nope");
+    const gallery = await getPetGallery();
+    expect(gallery.pets.map((pet) => pet.slug)).toEqual(["cedar-bot"]);
+    rmSync(home, { recursive: true, force: true });
+  });
+
   it("validates slugs before pet.select and only forwards https thumb sources", async () => {
     await expect(selectPet("../x")).rejects.toThrow("Invalid pet");
     rpc.mockResolvedValue({ ok: true, dataUri: "data:image/png;base64,AA" });

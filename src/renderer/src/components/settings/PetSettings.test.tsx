@@ -59,6 +59,33 @@ it("turns pets off and back on with the previously active pet", async () => {
   await waitFor(() => expect(api.selectPet).toHaveBeenCalledWith("cedar-bot", undefined));
 });
 
+it("degrades to installed pets with the real reason when the gateway is down", async () => {
+  api.getPetGallery.mockResolvedValueOnce({
+    enabled: true,
+    active: "cedar-bot",
+    degraded: "Hermes dashboard could not be started.",
+    pets: [{ slug: "cedar-bot", displayName: "Cedar Bot", installed: true, curated: false, spritesheetUrl: "" }],
+  });
+  render(<PetSettings />);
+  await screen.findByText(/Showing installed pets/);
+  expect(screen.getByText(/Hermes dashboard could not be started/)).toBeInTheDocument();
+  expect(screen.getByRole("listitem", { name: /Cedar Bot/ })).toBeInTheDocument();
+});
+
+it("asks for a rebuild when the bridge predates pets", async () => {
+  const { getPetGallery: _gone, ...rest } = api;
+  Object.assign(window, { hermesAPI: rest });
+  render(<PetSettings />);
+  await screen.findByText("Pets need a Hermes rebuild and restart to appear here.");
+});
+
+it("surfaces the backend's own adoption error", async () => {
+  api.selectPet.mockRejectedValueOnce(new Error("petdex is unreachable"));
+  render(<PetSettings />);
+  fireEvent.click(await screen.findByRole("listitem", { name: /Box Cat/ }));
+  await screen.findByText("petdex is unreachable");
+});
+
 it("filters by name and reports an unreachable backend", async () => {
   const view = render(<PetSettings />);
   await screen.findAllByRole("listitem");
