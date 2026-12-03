@@ -3236,6 +3236,7 @@ function Chat({
           summaryId={fileChangesOpen.summaryId}
           messages={messages}
           onClose={() => setFileChangesOpen(null)}
+          cwd={contextFolders[0]}
         />
       )}
 

@@ -25628,6 +25628,51 @@ body:has(.shell-vibrant),
   cursor: pointer;
   text-align: left;
 }
+.file-changes-item-row {
+  display: flex;
+  align-items: flex-start;
+  flex-shrink: 0;
+  min-width: 0;
+  border-radius: 8px;
+}
+.file-changes-item-row > .file-changes-item {
+  flex: 1 1 auto;
+}
+.file-changes-item-row.active {
+  background: var(--accent-subtle);
+}
+.file-changes-item-row.active > .file-changes-item {
+  color: var(--text-primary);
+}
+.file-changes-item-copy {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 4px 4px 0 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.file-changes-item-copy:hover:not(:disabled),
+.file-changes-item-copy:focus-visible {
+  background: var(--hover-bg, rgba(127, 127, 127, 0.14));
+  color: var(--text-primary);
+}
+.file-changes-item-copy:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.file-changes-copy-status {
+  margin: 6px 2px 0;
+  font-size: calc(11.5px * var(--font-scale));
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
 .file-changes-item.active {
   background: var(--accent-subtle);
   color: var(--text-primary);

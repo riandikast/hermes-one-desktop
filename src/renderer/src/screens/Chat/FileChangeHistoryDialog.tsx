@@ -8,6 +8,8 @@ import {
   resolveHistoryExplorerTarget,
 } from "./fileChangeHistory";
 import { FileChangesDialog } from "./FileChangesDialog";
+import { useCopyFileContent, useIncidentalFiles } from "./fileChangeControls";
+import { primaryFileChanges } from "./fileChangeSummary";
 import { WorktreePanel } from "./WorktreePanel";
 import { AgentMarkdown } from "../../components/AgentMarkdown";
 
@@ -48,42 +50,7 @@ export function FileChangeHistoryDialog({
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<FileChange[] | null>(null);
   const [selectedPromptId, setSelectedPromptId] = useState<string | null>(null);
-  const [actionStatus, setActionStatus] = useState("");
-  const [copyingContent, setCopyingContent] = useState(false);
-  const copyContent = async (path: string): Promise<void> => {
-    setCopyingContent(true);
-    setActionStatus(t("chat.fileChangeHistory.copyingContent"));
-    try {
-      const target = resolveHistoryExplorerTarget(path, cwd);
-      if (!target) {
-        setActionStatus(t("chat.fileChangeHistory.noCwd"));
-        return;
-      }
-      // readFile is local-only; never read a coincidentally matching local path
-      // for a remote/SSH session. No remote whole-file API exists yet.
-      if (await window.hermesAPI.isRemoteMode()) {
-        setActionStatus(t("chat.fileChangeHistory.remoteContentUnavailable"));
-        return;
-      }
-      const result = await window.hermesAPI.readFile(target.path, Number.MAX_SAFE_INTEGER);
-      if (result === null) {
-        setActionStatus(t("chat.fileChangeHistory.contentUnavailable"));
-      } else if (result.truncated !== false) {
-        setActionStatus(t("chat.fileChangeHistory.contentTruncated"));
-      // Intentional control-character scan: clipboard copy must reject binary data.
-      // eslint-disable-next-line no-control-regex
-      } else if (/[\u0000-\u0008\u000e-\u001f\ufffd]/.test(result.content)) {
-        setActionStatus(t("chat.fileChangeHistory.contentBinary"));
-      } else {
-        await window.hermesAPI.copyToClipboard(result.content.replace(/^\uFEFF+/, ""));
-        setActionStatus(t("chat.fileChangeHistory.contentCopied"));
-      }
-    } catch {
-      setActionStatus(t("chat.fileChangeHistory.copyContentFailed"));
-    } finally {
-      setCopyingContent(false);
-    }
-  };
+  const { copyContent, copying: copyingContent, status: actionStatus, setStatus: setActionStatus } = useCopyFileContent(cwd);
   const [explorer, setExplorer] = useState<ReturnType<typeof resolveHistoryExplorerTarget>>(null);
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +78,7 @@ export function FileChangeHistoryDialog({
     [stored, messages],
   );
   const selectedTurn = turns.find((turn) => turn.prompt.id === selectedPromptId) ?? turns[0];
+  const { changes: selectedChanges, toggle } = useIncidentalFiles(selectedTurn?.changes ?? []);
   return (
     <AppModal
       open
@@ -160,7 +128,7 @@ export function FileChangeHistoryDialog({
                 >
                   <span className="file-change-history-prompt">{turn.prompt.content}</span>
                   <span className="file-change-history-count">
-                    {t("chat.fileChangeHistory.files", { count: turn.changes.length })}
+                    {t("chat.fileChangeHistory.files", { count: primaryFileChanges(turn.changes).length })}
                   </span>
                 </button>
               ))}
@@ -178,10 +146,10 @@ export function FileChangeHistoryDialog({
                 <HistorySection
                   key={`${selectedTurn.prompt.id}:files`}
                   title={t("chat.fileChangeHistory.filesSection")}
-                  count={t("chat.fileChangeHistory.files", { count: selectedTurn.changes.length })}
+                  count={t("chat.fileChangeHistory.files", { count: primaryFileChanges(selectedTurn.changes).length })}
                 >
                 <div className="file-change-history-files">
-                  {selectedTurn.changes.map((change) => {
+                  {selectedChanges.map((change) => {
                     const target = resolveHistoryExplorerTarget(change.path, cwd);
                     const canExplore = !!target;
                     const status =
@@ -248,6 +216,7 @@ export function FileChangeHistoryDialog({
                       </div>
                     );
                   })}
+                  {toggle}
                 </div>
                 </HistorySection>
               </section>

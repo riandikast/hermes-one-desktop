@@ -54,9 +54,11 @@ Regressions: [[src/main/workspace-snapshot.test.ts]], [[src/renderer/src/screens
 
 ## Helper-script filter
 
-The chip count and the diff dialog list hide incidental files by default; a "Show all" toggle under the list reveals them.
+The chip count, the chip diff dialog and the file change history dialog hide incidental files by default; a "Show all" toggle under each list reveals them.
 
 [[src/renderer/src/screens/Chat/fileChangeSummary.ts#isIncidentalChange]] marks scripts the agent created during the prompt (`.py`, `.ps1`, `.sh`, `.bat`, `.cjs`, `.mjs` …, with a known-absent baseline) and anything under OS temp or the Hermes cache. Edits to pre-existing scripts and `~/.hermes` knowledge files stay visible. [[src/renderer/src/screens/Chat/fileChangeSummary.ts#primaryFileChanges]] falls back to every change when all are incidental, so the chip never reports zero. Stored archives keep every path; only display filters.
+
+Both dialogs share [[src/renderer/src/screens/Chat/fileChangeControls.tsx#useIncidentalFiles]] for that toggle and [[src/renderer/src/screens/Chat/fileChangeControls.tsx#useCopyFileContent]] for the per-file Copy content button. It copies the file's current full content from disk (not the diff or recorded snapshot), strips leading BOMs, and refuses remote, truncated, binary and unresolved relative paths.
 
 ## Live file-tool preview
 

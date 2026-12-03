@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { renderWithI18n as render } from "../../test/renderWithI18n";
 import { describe, expect, it, vi } from "vitest";
 import { FileChangesDialog } from "./FileChangesDialog";
 

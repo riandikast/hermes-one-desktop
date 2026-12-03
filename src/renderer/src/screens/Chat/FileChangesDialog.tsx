@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { FileText, X } from "lucide-react";
 import { AppModal, AppModalTitle } from "../../components/modal/AppModal";
 import { EditorView } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { diffLines, type DiffLine } from "./fileChanges";
 import type { ChatMessage, FileChange } from "./types";
-import { fileSummaryFooters, primaryFileChanges } from "./fileChangeSummary";
+import { fileSummaryFooters } from "./fileChangeSummary";
+import { useCopyFileContent, useIncidentalFiles } from "./fileChangeControls";
+import { useI18n } from "../../components/useI18n";
 
 function diffStats(change: FileChange): React.JSX.Element {
   if (change.before === null && change.after !== null && change.beforeKnown) {
@@ -110,21 +112,23 @@ export function FileChangesDialog({
   summaryId,
   messages,
   onClose,
+  cwd,
 }: {
   changes: FileChange[];
   summaryId?: string;
   messages?: ChatMessage[];
   onClose: () => void;
+  /** Resolves relative paths for Copy content. */
+  cwd?: string;
 }): React.JSX.Element {
+  const { t } = useI18n();
   const allChanges = useMemo(() => {
     if (!summaryId || !messages) return initialChanges;
     const summary = fileSummaryFooters(messages, false).find((row) => row.id === summaryId && row.kind === "file_changes");
     return summary?.kind === "file_changes" ? summary.changes : initialChanges;
   }, [initialChanges, summaryId, messages]);
-  const [showAll, setShowAll] = useState(false);
-  const primary = useMemo(() => primaryFileChanges(allChanges), [allChanges]);
-  const hiddenCount = allChanges.length - primary.length;
-  const changes = showAll ? allChanges : primary;
+  const { changes, toggle } = useIncidentalFiles(allChanges);
+  const { copyContent, copying, status } = useCopyFileContent(cwd);
   const [selectedPath, setSelectedPath] = useState<string>(
     changes[0]?.path ?? "",
   );
@@ -168,29 +172,32 @@ export function FileChangesDialog({
       <div className="file-changes-body">
         <div className="file-changes-list">
           {changes.map((c) => (
-            <button
-              key={c.path}
-              type="button"
-              className={`file-changes-item ${c.path === selectedPath ? "active" : ""}`}
-              onClick={() => setSelectedPath(c.path)}
-              title={c.path}
-            >
-              <span className="file-changes-item-name">
-                {c.path.split(/[\\/]/).pop() || c.path}
-              </span>
-              <span className="file-changes-item-stats">{c.source === "workspace" && "Workspace change · "}{diffStats(c)}</span>
-            </button>
+            <div key={c.path} className={`file-changes-item-row ${c.path === selectedPath ? "active" : ""}`}>
+              <button
+                type="button"
+                className="file-changes-item"
+                onClick={() => setSelectedPath(c.path)}
+                title={c.path}
+              >
+                <span className="file-changes-item-name">
+                  {c.path.split(/[\\/]/).pop() || c.path}
+                </span>
+                <span className="file-changes-item-stats">{c.source === "workspace" && "Workspace change · "}{diffStats(c)}</span>
+              </button>
+              <button
+                type="button"
+                className="file-changes-item-copy"
+                disabled={copying}
+                aria-label={`${t("chat.fileChangeHistory.copyContent")}: ${c.path}`}
+                title={t("chat.fileChangeHistory.copyContent")}
+                onClick={() => void copyContent(c.path)}
+              >
+                <FileText size={14} aria-hidden />
+              </button>
+            </div>
           ))}
-          {hiddenCount > 0 && (
-            <button
-              type="button"
-              className="file-changes-show-all"
-              aria-pressed={showAll}
-              onClick={() => setShowAll((value) => !value)}
-            >
-              {showAll ? "Hide helper scripts" : `Show all (${hiddenCount} more)`}
-            </button>
-          )}
+          {toggle}
+          {status && <p className="file-changes-copy-status" role="status">{status}</p>}
         </div>
         {selected && (
           <div className="file-changes-diff">

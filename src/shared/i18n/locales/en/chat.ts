@@ -40,6 +40,8 @@ export default {
     copyContentFailed: "Could not copy file content. Try again.",
     copied: "Path copied.",
     copyFailed: "Could not copy path. Try again.",
+    showAll: "Show all ({{count}} more)",
+    hideHelpers: "Hide helper scripts",
     noCwd: "Attach a working folder to locate this path.",
     created: "Created",
     deleted: "Deleted",

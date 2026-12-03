@@ -53,7 +53,7 @@ describe("file change history dialog", () => {
     renderWithI18n(<FileChangesDialog changes={[{
       path: `C:/repo/${name}`, before: Array(1100).fill("before").join("\n"), after: Array(1100).fill("after").join("\n"), source: "workspace",
     }]} onClose={vi.fn()} />);
-    expect(screen.getByRole("button", { name: new RegExp(name) })).toHaveAttribute("title", `C:/repo/${name}`);
+    expect(screen.getByRole("button", { name: new RegExp(`^${name}`) })).toHaveAttribute("title", `C:/repo/${name}`);
     expect(screen.getAllByText("Changed — file too large to diff")).toHaveLength(2);
   });
   it("keeps an already-open chip dialog synced with late workspace and child files", () => {
@@ -70,7 +70,7 @@ describe("file change history dialog", () => {
     expect(summary?.kind === "file_changes" && summary.changes).toHaveLength(2);
     expect(document.querySelectorAll(".file-changes-item")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /unrelated.ts/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /main.php/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^main.php/ }));
     expect(document.querySelector(".file-changes-diff-file")?.textContent).toBe("main.php");
     expect([...document.querySelectorAll(".file-changes-diff-line")].map((line) => line.textContent)).toEqual(["-old", "+new"]);
     view.rerender(<FileChangesDialog {...props} messages={[]} />);
@@ -495,3 +495,36 @@ describe("file change history dialog", () => {
     expect(getSessionMessages).not.toHaveBeenCalled();
   });
 });
+
+describe("helper scripts and per-file copy", () => {
+  const source: FileChange = { path: "C:/repo/src/app.ts", before: "a", after: "b", beforeKnown: true };
+  const helper: FileChange = { path: "C:/repo/probe_fix.py", before: null, after: "print()", beforeKnown: true };
+  const withHelper: ChatMessage[] = [
+    { id: "manual", role: "user", content: "Manual prompt" },
+    { id: "chip", kind: "file_changes", role: "agent", changes: [source, helper] },
+  ];
+
+  it("hides agent-created helper scripts in history until Show all", () => {
+    renderWithI18n(<FileChangeHistoryDialog sessionId={null} messages={withHelper} cwd="C:/repo" onClose={vi.fn()} />);
+    selectPrompt("Manual prompt");
+    expect(screen.getAllByText("1 file changed").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: helper.path })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show all (1 more)" }));
+    expect(screen.getByRole("button", { name: helper.path })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hide helper scripts" }));
+    expect(screen.queryByRole("button", { name: helper.path })).not.toBeInTheDocument();
+  });
+
+  it("copies each file's current content from the chip dialog", async () => {
+    const readFile = vi.fn().mockResolvedValue({ content: "\ufeffwhole current file\n", truncated: false });
+    const copyToClipboard = vi.fn().mockResolvedValue(undefined);
+    window.hermesAPI = { isRemoteMode: vi.fn().mockResolvedValue(false), readFile, copyToClipboard } as unknown as typeof window.hermesAPI;
+    renderWithI18n(<FileChangesDialog changes={[{ ...source, path: "src/app.ts" }, helper]} cwd="C:/repo" onClose={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: `Copy content: ${helper.path}` })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Copy content: src/app.ts" }));
+    await screen.findByText("File content copied.");
+    expect(readFile).toHaveBeenCalledExactlyOnceWith("C:/repo/src/app.ts", Number.MAX_SAFE_INTEGER);
+    expect(copyToClipboard).toHaveBeenCalledExactlyOnceWith("whole current file\n");
+  });
+});
+
