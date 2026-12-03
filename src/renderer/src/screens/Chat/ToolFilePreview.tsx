@@ -425,10 +425,28 @@ function PreviewTabs({
   const [selected, setSelected] = useState<string | null>(null);
   const current =
     candidates.find((entry) => entry.key === selected) ?? candidates.at(-1);
+  // The strip can overflow horizontally once several files were touched. While
+  // the user is on the latest file, keep the active tab visible as new ones
+  // arrive; when they selected an older tab to read history, leave the strip
+  // where they put it until a new file makes "latest" change again.
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+  const followingLatest = current?.key === candidates.at(-1)?.key;
+  useEffect(() => {
+    if (!followingLatest) return;
+    const strip = tabsRef.current;
+    const active = strip?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+    if (!strip || !active || typeof active.scrollIntoView !== "function") return;
+    active.scrollIntoView({
+      inline: "end",
+      block: "nearest",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  }, [followingLatest, candidates.length, current?.key]);
   if (!current && !agents.length) return null;
   return (
     <aside className="tool-file-preview" aria-label="Live file preview">
       <div
+        ref={tabsRef}
         className="tool-file-preview-tabs"
         role="tablist"
         aria-label="Agent files"

@@ -444,3 +444,40 @@ it.each([
   expect(container.querySelector(".tool-file-preview-progress") !== null).toBe(status === "running");
 });
 
+describe("tab strip auto-scroll", () => {
+  const call = (name: string, status?: string): ChatMessage => ({
+    id: name, kind: "tool_call", role: "agent", callId: name, name: "patch", status,
+    args: JSON.stringify({ path: `C:/repo/${name}.ts`, old_string: "a", new_string: "b" }),
+  });
+  let scrolls: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    scrolls = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: scrolls });
+  });
+
+  const tabs = (container: HTMLElement): HTMLElement[] =>
+    [...container.querySelectorAll("button[role=tab]")];
+
+  it("keeps the latest tab visible while following, but not while reading history", () => {
+    const { container, rerender } = render(<ToolFilePreview {...props} messages={[messages[0], call("a.ts")]} />);
+    expect(tabs(container)).toHaveLength(1);
+    // Mount aligns the strip with the (single) active tab.
+    expect(scrolls).toHaveBeenCalledTimes(1);
+
+    // A second file arrives while following the latest: reveal it.
+    rerender(<ToolFilePreview {...props} messages={[messages[0], call("a.ts"), call("b.ts", "completed")]} />);
+    expect(scrolls).toHaveBeenCalledTimes(2);
+    expect(tabs(container).at(-1)!.getAttribute("aria-selected")).toBe("true");
+
+    // The user opens an older tab: new arrivals must not yank the strip.
+    fireEvent.click(tabs(container)[0]!);
+    rerender(<ToolFilePreview {...props} messages={[messages[0], call("a.ts"), call("b.ts", "completed"), call("c.ts", "running")]} />);
+    expect(scrolls).toHaveBeenCalledTimes(2);
+
+    // Coming back to the latest resumes following.
+    fireEvent.click(tabs(container).at(-1)!);
+    rerender(<ToolFilePreview {...props} messages={[messages[0], call("a.ts"), call("b.ts", "completed"), call("c.ts", "running"), call("d.ts", "running")]} />);
+    expect(scrolls).toHaveBeenCalledTimes(3);
+  });
+});
+
