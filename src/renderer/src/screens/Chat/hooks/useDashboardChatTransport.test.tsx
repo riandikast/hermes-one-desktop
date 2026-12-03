@@ -112,6 +112,7 @@ function Harness({
   initialConnectionMode = "local",
   initialPlanMode = false,
   contextFolder = null,
+  contextFolders,
   modelBaseUrl,
   profile,
   onDashboardUnavailable,
@@ -130,6 +131,7 @@ function Harness({
   initialConnectionMode?: "local" | "remote" | "ssh";
   initialPlanMode?: boolean;
   contextFolder?: string | null;
+  contextFolders?: string[];
   modelBaseUrl?: string;
   profile?: string;
   onDashboardUnavailable?: (reason: string) => void;
@@ -163,6 +165,7 @@ function Harness({
     active,
     activeTurnRef,
     contextFolder,
+    contextFolders,
     connectionMode,
     enabled: true,
     fallbackOnUnavailable,
@@ -939,6 +942,41 @@ it("uses saved endpoint route with empty inventory, then waits for live identity
     await act(async () => { dashboardMock.onEvent?.({ type: "message.complete", session_id: "live", payload: { text: "unchanged" } }); });
     expect(groupFileChangeHistory(api.messages ?? [], true).at(-1)).toMatchObject({ prompt: { content: "no edits" }, changes: [] });
     expect(capture).toHaveBeenCalledTimes(4);
+    view.unmount();
+  });
+
+  it("baselines every attached folder so script edits outside the first folder are listed", async () => {
+    type Snapshot = import("../../../../../shared/workspace-snapshot").WorkspaceSnapshot;
+    const snap = (root: string, files: Record<string, string>): Snapshot => ({
+      root,
+      files: Object.entries(files).map(([path, text]) => ({ path, fingerprint: text, content: text })),
+    });
+    const before: Record<string, Snapshot> = {
+      "C:/app": snap("C:/app", { "C:/app/a.ts": "a1" }),
+      "D:/lib": snap("D:/lib", { "D:/lib/b.ts": "b1" }),
+    };
+    const after: Record<string, Snapshot> = {
+      "C:/app": snap("C:/app", { "C:/app/a.ts": "a1" }),
+      "D:/lib": snap("D:/lib", { "D:/lib/b.ts": "b2" }),
+    };
+    let submitted = false;
+    const capture = vi.fn(async (folder: string) => (submitted ? after : before)[folder]);
+    dashboardMock.request.mockImplementation(async (method) => {
+      if (method === "session.create") return { session_id: "live", stored_session_id: "stored" };
+      if (method === "session.status") return { output: "Model: bad-model (bad-provider)" };
+      if (method === "model.options") return { model: "bad-model", provider: "bad-provider" };
+      if (method === "prompt.submit") submitted = true;
+      return {};
+    });
+    Object.assign(window.hermesAPI, { captureWorkspaceSnapshot: capture, getFolderIndex: vi.fn(async () => ""), recordSessionFileChanges: vi.fn(async () => true) });
+    const api: HarnessApi = {};
+    const view = render(<Harness api={api} contextFolder="C:/app" contextFolders={["C:/app", "D:/lib"]} />);
+    await act(async () => { await api.send?.("edit the library"); });
+    await act(async () => { dashboardMock.onEvent?.({ type: "message.complete", session_id: "live", payload: { text: "done" } }); });
+    expect(capture.mock.calls.map(([folder]) => folder)).toEqual(["C:/app", "D:/lib", "C:/app", "D:/lib"]);
+    expect(groupFileChangeHistory(api.messages ?? [])[0].changes).toEqual([
+      expect.objectContaining({ path: "D:/lib/b.ts", before: "b1", after: "b2", source: "workspace" }),
+    ]);
     view.unmount();
   });
 

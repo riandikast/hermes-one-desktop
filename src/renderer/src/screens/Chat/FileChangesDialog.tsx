@@ -6,7 +6,7 @@ import { EditorState } from "@codemirror/state";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { diffLines, type DiffLine } from "./fileChanges";
 import type { ChatMessage, FileChange } from "./types";
-import { fileSummaryFooters } from "./fileChangeSummary";
+import { fileSummaryFooters, primaryFileChanges } from "./fileChangeSummary";
 
 function diffStats(change: FileChange): React.JSX.Element {
   if (change.before === null && change.after !== null && change.beforeKnown) {
@@ -116,11 +116,15 @@ export function FileChangesDialog({
   messages?: ChatMessage[];
   onClose: () => void;
 }): React.JSX.Element {
-  const changes = useMemo(() => {
+  const allChanges = useMemo(() => {
     if (!summaryId || !messages) return initialChanges;
     const summary = fileSummaryFooters(messages, false).find((row) => row.id === summaryId && row.kind === "file_changes");
     return summary?.kind === "file_changes" ? summary.changes : initialChanges;
   }, [initialChanges, summaryId, messages]);
+  const [showAll, setShowAll] = useState(false);
+  const primary = useMemo(() => primaryFileChanges(allChanges), [allChanges]);
+  const hiddenCount = allChanges.length - primary.length;
+  const changes = showAll ? allChanges : primary;
   const [selectedPath, setSelectedPath] = useState<string>(
     changes[0]?.path ?? "",
   );
@@ -177,6 +181,16 @@ export function FileChangesDialog({
               <span className="file-changes-item-stats">{c.source === "workspace" && "Workspace change · "}{diffStats(c)}</span>
             </button>
           ))}
+          {hiddenCount > 0 && (
+            <button
+              type="button"
+              className="file-changes-show-all"
+              aria-pressed={showAll}
+              onClick={() => setShowAll((value) => !value)}
+            >
+              {showAll ? "Hide helper scripts" : `Show all (${hiddenCount} more)`}
+            </button>
+          )}
         </div>
         {selected && (
           <div className="file-changes-diff">

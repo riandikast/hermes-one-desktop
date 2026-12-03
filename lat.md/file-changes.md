@@ -40,7 +40,7 @@ The delayed-child transport regression verifies successful prompt submission, st
 
 ## Git workspace fallback
 
-Local chats with an attached Git directory compare working-tree bytes before submission and after completion. Fallback-only entries say “Workspace change”; concurrent manual edits or generated output cannot be attributed to the agent.
+Local chats compare working-tree bytes of every attached Git directory before submission and after completion. Fallback-only entries say “Workspace change”; concurrent manual edits or generated output cannot be attributed to the agent.
 
 Stream adapters exclude `localOnly` custom notices from model-answer classification. First reasoning/status chunks stay below notices; answer deltas, final text and completion-only reasoning never overwrite or move them. Both dashboard and legacy reasoning insertion follow this rule. Regression sends actual stream events before and after the workspace notice, not manually inserted reasoning rows.
 
@@ -48,9 +48,15 @@ Stream adapters exclude `localOnly` custom notices from model-answer classificat
 
 Snapshots cap at 5000 enumerated paths, 256 KiB per file and 16 MiB aggregate reads. Sensitive filenames, symlinks/junctions, submodules, unreadable and oversized files are excluded from both sides, never presented as deletions. Enumeration/aggregate failures disable comparison and show a local notice. Workspace notices sit immediately after their owning prompt, before its first Thought or response; changed warnings update one stable notice, including after completion or DB reconciliation. Binary files retain hashes with unavailable text, not false deleted status. Newly ignored directories are excluded with descendants. Git commands time out after ten seconds and use `windowsHide`.
 
-[[src/renderer/src/screens/Chat/workspaceChanges.ts#workspaceChanges]] compares snapshots. The transport retains one baseline across continuation/recovery, resets for a new manual prompt, rejects stale session/generation replies, and merges paths with direct-edit evidence. Direct evidence wins attribution; fallback provenance survives prompt archives and history. Remote/SSH chats and non-repositories remain direct-tool-only. This cannot reconstruct historical prompts without baselines or observe changes after completion without another completion event.
+[[src/renderer/src/screens/Chat/workspaceChanges.ts#workspaceChanges]] compares snapshots. Each attached folder (`contextFolders`, not only the agent cwd) gets its own baseline and per-folder caps; [[src/renderer/src/screens/Chat/workspaceChanges.ts#workspaceWarning]] folds their warnings into one notice, naming folders only when several are attached. Non-Git folders still rely on direct tool edits. The transport retains one baseline set across continuation/recovery, resets for a new manual prompt, rejects stale session/generation replies, and merges paths with direct-edit evidence. Direct evidence wins attribution; fallback provenance survives prompt archives and history. Remote/SSH chats and non-repositories remain direct-tool-only. This cannot reconstruct historical prompts without baselines or observe changes after completion without another completion event.
 
 Regressions: [[src/main/workspace-snapshot.test.ts]], [[src/renderer/src/screens/Chat/workspaceChanges.test.ts]], [[src/renderer/src/screens/Chat/hooks/useDashboardChatTransport.test.tsx]], [[tests/prompt-file-change-store.test.ts]] and [[src/renderer/src/screens/Chat/FileChangeHistoryDialog.test.tsx]]. Main/preload changes require a user-controlled rebuild/restart. Transport unmount clears delayed completion-sync timers so a prior chat cannot read into a later mount.
+
+## Helper-script filter
+
+The chip count and the diff dialog list hide incidental files by default; a "Show all" toggle under the list reveals them.
+
+[[src/renderer/src/screens/Chat/fileChangeSummary.ts#isIncidentalChange]] marks scripts the agent created during the prompt (`.py`, `.ps1`, `.sh`, `.bat`, `.cjs`, `.mjs` …, with a known-absent baseline) and anything under OS temp or the Hermes cache. Edits to pre-existing scripts and `~/.hermes` knowledge files stay visible. [[src/renderer/src/screens/Chat/fileChangeSummary.ts#primaryFileChanges]] falls back to every change when all are incidental, so the chip never reports zero. Stored archives keep every path; only display filters.
 
 ## Live file-tool preview
 

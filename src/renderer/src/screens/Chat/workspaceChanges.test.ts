@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { WorkspaceSnapshot } from "../../../../shared/workspace-snapshot";
-import { workspaceChanges } from "./workspaceChanges";
+import { workspaceChanges, workspaceWarning } from "./workspaceChanges";
 import { mergePromptFileChanges } from "./fileChangeSummary";
 
 const snapshot = (contents: Record<string, string | null>): WorkspaceSnapshot => ({
@@ -42,4 +42,15 @@ it("deduplicates direct edits with workspace evidence, retaining confirmed attri
   const direct = { path: "C:/repo/a", before: "old", after: "after", beforeKnown: true };
   expect(mergePromptFileChanges(fallback, [direct])).toEqual([expect.objectContaining({ path: direct.path, source: undefined })]);
   expect(mergePromptFileChanges([direct], fallback)).toEqual([expect.objectContaining({ path: direct.path, source: undefined })]);
+});
+
+describe("workspaceWarning", () => {
+  it("names folders only when several are attached", () => {
+    expect(workspaceWarning([], 2)).toBeUndefined();
+    expect(workspaceWarning([{ folder: "C:/app", warning: "too big." }], 1)).toBe("too big.");
+    expect(workspaceWarning([
+      { folder: "C:/app", warning: "too big." },
+      { folder: "D:\\work\\lib\\", warning: "unavailable." },
+    ], 2)).toBe("app: too big. lib: unavailable.");
+  });
 });

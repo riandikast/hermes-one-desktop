@@ -12,7 +12,7 @@ import {
 import { isAutoInjectedPrompt } from "../autoPrompts";
 import { lastManualPromptIndex, mergePromptFileChanges, promptFileChangeOwner, updatePromptFileSummary } from "../fileChangeSummary";
 import { ChildFileChangeCollector } from "../childFileChanges";
-import { workspaceChanges } from "../workspaceChanges";
+import { workspaceChanges, workspaceWarning } from "../workspaceChanges";
 import type { WorkspaceSnapshot } from "../../../../../shared/workspace-snapshot"; // desktop-only snapshot contract
 import { appConfirm } from "../../../components/modal/appConfirm";
 import {
@@ -173,6 +173,12 @@ interface UseDashboardChatTransportArgs {
    */
   active: boolean;
   contextFolder: string | null;
+  /**
+   * Every attached folder (the first is `contextFolder`, the agent cwd). Each
+   * one gets its own Git workspace baseline so script-driven edits in any
+   * attached folder reach the file-changes chip. Defaults to `contextFolder`.
+   */
+  contextFolders?: readonly string[];
   connectionMode: DashboardConnectionMode;
   enabled: boolean;
   fallbackOnUnavailable: boolean;
@@ -1218,6 +1224,7 @@ export function useDashboardChatTransport({
   active,
   activeTurnRef,
   contextFolder,
+  contextFolders,
   connectionMode,
   enabled,
   fallbackOnUnavailable,
@@ -1461,7 +1468,15 @@ export function useDashboardChatTransport({
   }, [enabled, connectionMode, hermesSessionId, flushFileArchives, setMessages]);
   // Retain the same baseline through continuations/recovery. Workspace changes
   // prove timing only, never attribution to the agent.
-  const gitSnapshotRef = useRef<{ folder: string; promptId: string; snapshot: WorkspaceSnapshot } | null>(null);
+  const gitSnapshotRef = useRef<{
+    promptId: string;
+    snapshots: Array<{ folder: string; snapshot: WorkspaceSnapshot }>;
+  } | null>(null);
+  // Stable identity for the attached folder set (arrays are rebuilt per render).
+  const workspaceFoldersKey = (contextFolders ?? (contextFolder ? [contextFolder] : []))
+    .map((folder) => folder.trim())
+    .filter(Boolean)
+    .join("\0");
 
   const workspaceEpochRef = useRef(0);
   const reportWorkspaceWarning = useCallback((warning: string | undefined, promptId: string): void => {
@@ -1481,7 +1496,7 @@ export function useDashboardChatTransport({
   useEffect(() => {
     workspaceEpochRef.current++;
     gitSnapshotRef.current = null;
-  }, [hermesSessionId, connectionMode, contextFolder]);
+  }, [hermesSessionId, connectionMode, workspaceFoldersKey]);
   useEffect(() => () => {
     workspaceEpochRef.current++;
     gitSnapshotRef.current = null;
@@ -1843,24 +1858,30 @@ export function useDashboardChatTransport({
 
       // 3. Git-backed byte comparison supplements explicit tools without
       // claiming concurrent workspace changes were necessarily agent edits.
-      if (connectionMode === "local" && workspaceBaseline?.promptId === prompt.id && workspaceBaseline.snapshot.root) {
-        try {
-          const after = await window.hermesAPI.captureWorkspaceSnapshot(workspaceBaseline.folder);
-          if (gitSnapshotRef.current !== workspaceBaseline || generation !== sendGenerationRef.current || revision !== fileChangesRevisionRef.current) return;
-          reportWorkspaceWarning(after.warning, prompt.id);
-          for (const change of workspaceChanges(workspaceBaseline.snapshot, after)) {
-            const key = normalizePathKey(change.path);
-            const direct = byPath.get(key);
-            byPath.set(key, direct ? {
-              ...direct, before: change.before, beforeKnown: change.beforeKnown,
-              after: change.after, afterKnown: change.afterKnown,
-              removed: undefined, added: undefined,
-            } : change);
+      //    Every attached folder has its own baseline.
+      if (connectionMode === "local" && workspaceBaseline?.promptId === prompt.id) {
+        const warnings: Array<{ folder: string; warning: string }> = [];
+        for (const { folder, snapshot } of workspaceBaseline.snapshots) {
+          if (!snapshot.root) continue;
+          try {
+            const after = await window.hermesAPI.captureWorkspaceSnapshot(folder);
+            if (gitSnapshotRef.current !== workspaceBaseline || generation !== sendGenerationRef.current || revision !== fileChangesRevisionRef.current) return;
+            if (after.warning) warnings.push({ folder, warning: after.warning });
+            for (const change of workspaceChanges(snapshot, after)) {
+              const key = normalizePathKey(change.path);
+              const direct = byPath.get(key);
+              byPath.set(key, direct ? {
+                ...direct, before: change.before, beforeKnown: change.beforeKnown,
+                after: change.after, afterKnown: change.afterKnown,
+                removed: undefined, added: undefined,
+              } : change);
+            }
+          } catch {
+            if (gitSnapshotRef.current !== workspaceBaseline || generation !== sendGenerationRef.current) return;
+            warnings.push({ folder, warning: "comparison unavailable; direct tool edits only." });
           }
-        } catch {
-          if (gitSnapshotRef.current !== workspaceBaseline || generation !== sendGenerationRef.current) return;
-          reportWorkspaceWarning("comparison unavailable; direct tool edits only.", prompt.id);
         }
+        reportWorkspaceWarning(workspaceWarning(warnings, workspaceBaseline.snapshots.length), prompt.id);
       }
 
       // 4. Fill after-content for entries still missing it (async reads —
@@ -4170,21 +4191,27 @@ export function useDashboardChatTransport({
           }
           break;
         }
-        const workspaceFolder = contextFolder?.trim();
+        const workspaceFolders = workspaceFoldersKey ? workspaceFoldersKey.split("\0") : [];
         const workspacePrompt = messagesRef.current[lastManualPromptIndex(messagesRef.current)];
-        if (connectionMode === "local" && workspaceFolder && workspacePrompt && !gitSnapshotRef.current) {
+        if (connectionMode === "local" && workspaceFolders.length && workspacePrompt && !gitSnapshotRef.current) {
           const capture = window.hermesAPI.captureWorkspaceSnapshot;
           if (typeof capture === "function") {
-            try {
-              const epoch = workspaceEpochRef.current;
-              const snapshot = await capture(workspaceFolder);
-              if (cancelled() || epoch !== workspaceEpochRef.current) return true; // stale session/folder capture
-              gitSnapshotRef.current = { folder: workspaceFolder, promptId: workspacePrompt.id, snapshot };
-              reportWorkspaceWarning(snapshot.warning, workspacePrompt.id);
-            } catch {
-              if (cancelled()) return true;
-              reportWorkspaceWarning("baseline unavailable; direct tool edits only.", workspacePrompt.id);
+            const epoch = workspaceEpochRef.current;
+            const snapshots: Array<{ folder: string; snapshot: WorkspaceSnapshot }> = [];
+            const warnings: Array<{ folder: string; warning: string }> = [];
+            for (const folder of workspaceFolders) {
+              try {
+                const snapshot = await capture(folder);
+                if (cancelled() || epoch !== workspaceEpochRef.current) return true; // stale session/folder capture
+                snapshots.push({ folder, snapshot });
+                if (snapshot.warning) warnings.push({ folder, warning: snapshot.warning });
+              } catch {
+                if (cancelled()) return true;
+                warnings.push({ folder, warning: "baseline unavailable; direct tool edits only." });
+              }
             }
+            gitSnapshotRef.current = { promptId: workspacePrompt.id, snapshots };
+            reportWorkspaceWarning(workspaceWarning(warnings, workspaceFolders.length), workspacePrompt.id);
           } else reportWorkspaceWarning("desktop rebuild/restart required; direct tool edits only.", workspacePrompt.id);
         }
         submitted = true;

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { fileSummaryFooters, mergePromptFileChanges, promptFileChangeOwner, updatePromptFileSummary } from "./fileChangeSummary";
 import type { ChatMessage, FileChange } from "./types";
+import { isIncidentalChange, primaryFileChanges } from "./fileChangeSummary";
 
 const change = (path: string, before: string | null, after: string | null): FileChange => ({ path, before, after, beforeKnown: true });
 const prompt: ChatMessage = { id: "u1", role: "user", content: "edit files" };
@@ -60,4 +61,33 @@ it("merges tool-result snapshots into the prompt footer but hides it mid-stream"
     { id: "tool", role: "agent", kind: "tool_result", name: "patch", callId: "t", content: "ok", fileChanges: [change("b", null, "new")] }, last];
   expect(fileSummaryFooters(messages, false).at(-1)).toMatchObject({ kind: "file_changes", changes: [change("a", "before", "after"), change("b", null, "new")] });
   expect(fileSummaryFooters(messages, true).some((row) => row.kind === "file_changes")).toBe(false);
+});
+
+describe("incidental file changes", () => {
+  const created = (path: string): FileChange => ({ path, before: null, beforeKnown: true, after: "x" });
+  const edited = (path: string): FileChange => ({ path, before: "a", beforeKnown: true, after: "b" });
+
+  it("hides agent-created helper scripts and scratch-directory files", () => {
+    expect(isIncidentalChange(created("C:/repo/probe_fix.py"))).toBe(true);
+    expect(isIncidentalChange(created("C:/repo/run.ps1"))).toBe(true);
+    expect(isIncidentalChange(created("C:/repo/scratch/check.mjs"))).toBe(true);
+    expect(isIncidentalChange(edited("C:/Users/me/AppData/Local/Temp/out.txt"))).toBe(true);
+    expect(isIncidentalChange(edited("C:/Users/me/AppData/Local/hermes/cache/scratch/a.ts"))).toBe(true);
+    expect(isIncidentalChange(edited("/tmp/probe.txt"))).toBe(true);
+  });
+
+  it("keeps edits to existing scripts, new source files and knowledge files", () => {
+    expect(isIncidentalChange(edited("C:/repo/tools/build.py"))).toBe(false);
+    expect(isIncidentalChange(created("C:/repo/src/feature.ts"))).toBe(false);
+    expect(isIncidentalChange(edited("C:/Users/me/.hermes/knowledge/Rules.md"))).toBe(false);
+    expect(isIncidentalChange(edited("C:/tmp/hd/src/a.ts"))).toBe(false);
+    // Unknown baseline: cannot prove the agent created it.
+    expect(isIncidentalChange({ path: "C:/repo/x.py", before: null, after: "x" })).toBe(false);
+  });
+
+  it("falls back to every change when all of them are incidental", () => {
+    const only = [created("C:/repo/a.py")];
+    expect(primaryFileChanges(only)).toBe(only);
+    expect(primaryFileChanges([...only, edited("C:/repo/b.ts")]).map((c) => c.path)).toEqual(["C:/repo/b.ts"]);
+  });
 });

@@ -3,6 +3,25 @@ import { isBubbleMessage } from "./chatMessages";
 import { changedFilesFromToolRows, normalizePathKey } from "./fileChanges";
 import type { ChatMessage, FileChange, FileChangesMessage } from "./types";
 
+const SCRIPT_FILE = /\.(?:py|pyw|ps1|psm1|sh|bash|zsh|bat|cmd|vbs|cjs|mjs)$/i;
+const SCRATCH_DIR = /(?:^\/tmp\/|[\\/]AppData[\\/]Local[\\/]Temp[\\/]|[\\/]hermes[\\/]cache[\\/])/i;
+
+/**
+ * Helper scripts the agent created for itself (probes, one-off fixers) and
+ * anything under temp/scratch/Hermes cache directories. Edits to scripts that
+ * already existed are real work and stay visible.
+ */
+export function isIncidentalChange(change: FileChange): boolean {
+  if (SCRATCH_DIR.test(change.path)) return true;
+  return change.before === null && change.beforeKnown === true && SCRIPT_FILE.test(change.path);
+}
+
+/** Default view: incidental files hidden, unless that would leave nothing. */
+export function primaryFileChanges(changes: readonly FileChange[]): readonly FileChange[] {
+  const primary = changes.filter((change) => !isIncidentalChange(change));
+  return primary.length ? primary : changes;
+}
+
 /** Runtime notices and recovery prompts remain inside the last manual request. */
 export function lastManualPromptIndex(messages: readonly ChatMessage[]): number {
   return messages.findLastIndex((row) => isBubbleMessage(row) && row.role === "user" && !isAutoInjectedPrompt(row.content));

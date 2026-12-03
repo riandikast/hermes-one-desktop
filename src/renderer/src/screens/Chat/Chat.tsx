@@ -1780,6 +1780,8 @@ function Chat({
 
     contextFolder: contextFolders[0] ?? null,
 
+    contextFolders,
+
     connectionMode,
 
     enabled: dashboardChatEnabled,

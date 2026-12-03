@@ -25,3 +25,12 @@ export function workspaceChanges(before: WorkspaceSnapshot, after: WorkspaceSnap
   }
   return changes;
 }
+
+/** One notice for every attached folder; folder names only disambiguate when several are attached. */
+export function workspaceWarning(entries: Array<{ folder: string; warning: string }>, folderCount: number): string | undefined {
+  if (!entries.length) return undefined;
+  if (folderCount <= 1) return entries[0].warning;
+  return entries
+    .map(({ folder, warning }) => `${folder.split(/[\\/]/).filter(Boolean).pop() || folder}: ${warning}`)
+    .join(" ");
+}

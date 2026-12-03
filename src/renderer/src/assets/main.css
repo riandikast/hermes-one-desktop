@@ -25632,6 +25632,23 @@ body:has(.shell-vibrant),
   background: var(--accent-subtle);
   color: var(--text-primary);
 }
+.file-changes-show-all {
+  flex-shrink: 0;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: calc(12px * var(--font-scale));
+  text-align: left;
+  cursor: pointer;
+}
+.file-changes-show-all:hover,
+.file-changes-show-all:focus-visible {
+  border-style: solid;
+  color: var(--text-primary);
+}
 .file-changes-item-name {
   white-space: normal;
   overflow-wrap: anywhere;

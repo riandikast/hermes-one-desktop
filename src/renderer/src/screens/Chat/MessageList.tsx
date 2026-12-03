@@ -37,7 +37,7 @@ import type {
   ToolResultMessage,
 } from "./types";
 import { forkTranscriptWeight } from "./forkTranscriptWeight";
-import { fileSummaryFooters } from "./fileChangeSummary";
+import { fileSummaryFooters, primaryFileChanges } from "./fileChangeSummary";
 import {
   RENDER_BUDGET,
   MIN_VISIBLE_GROUPS,
@@ -196,7 +196,7 @@ export const FileChangesRow = memo(function FileChangesRow({
   onOpen?: (changes: FileChange[], summaryId?: string) => void;
 }): React.JSX.Element {
   const { t } = useI18n();
-  const count = msg.changes.length;
+  const count = primaryFileChanges(msg.changes).length;
   return (
     <button
       type="button"
