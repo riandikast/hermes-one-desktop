@@ -17,6 +17,7 @@ import { FONT_SIZE_STEPS, useFontSize } from "./fontSize";
 import { useToolCallsAnimation } from "./toolCallsAnimation";
 import { useInlineVisualizations } from "./inlineVisualizations";
 import SettingsHint from "./SettingsHint";
+import PetSettings from "./PetSettings";
 
 const GPU_MODES: GpuPreferenceMode[] = ["auto", "on", "off"];
 
@@ -37,7 +38,7 @@ const TERMINAL_SHELLS: ReadonlyArray<{
 const THEME_PREVIEW_COUNT = 7;
 
 /** Theme, rounded corners, interface font, and hardware acceleration. */
-export default function AppearancePane(): React.JSX.Element {
+export default function AppearancePane({ profile }: { profile?: string } = {}): React.JSX.Element {
   const { t } = useI18n();
   const {
     theme,
@@ -645,6 +646,8 @@ export default function AppearancePane(): React.JSX.Element {
           </div>
         )}
       </div>
+
+      <PetSettings profile={profile} />
 
       {gpuSaveError && (
         <div className="settings-field-hint" style={{ color: "#ef4444" }}>

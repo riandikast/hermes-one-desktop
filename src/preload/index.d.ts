@@ -317,6 +317,12 @@ interface HermesAPI {
   listPlugins: (profile?: string) => Promise<import("../shared/plugins").DashboardPluginList>;
   /** The pet selected via `display.pet` (petdex spritesheet as a data URL), or null. */
   getActivePet: (profile?: string) => Promise<{ slug: string; name: string; spritesheet: string } | null>;
+  /** Petdex gallery + install state via the gateway's `pet.gallery`. */
+  getPetGallery: (profile?: string) => Promise<import("../main/pets").PetGallery>;
+  /** Adopt (install if needed) and enable a pet via `pet.select`. */
+  selectPet: (slug: string, profile?: string) => Promise<void>;
+  disablePet: (profile?: string) => Promise<void>;
+  getPetThumb: (slug: string, url: string, profile?: string) => Promise<string | null>;
   getPluginCatalog: (
     profile?: string,
     force?: boolean,

@@ -317,7 +317,7 @@ export default function SettingsModal({
                 onDirtyChange={setSoulDirty}
               />
             )}
-            {section === "appearance" && <AppearancePane />}
+            {section === "appearance" && <AppearancePane profile={profile} />}
             {section === "shortcuts" && <ShortcutsPane />}
             {section === "utils" && <UtilsPane />}
             {section === "advanced" && <AgentConfigPane section="advanced" />}

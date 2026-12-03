@@ -101,7 +101,7 @@ import {
 } from "../media";
 import { gitIgnoreEdit, gitIgnoreList, gitIgnoreAddMany } from "../git-ignore";
 import { fetchPluginCatalog } from "../plugin-catalog";
-import { getActivePet } from "../pets";
+import { disablePet, getActivePet, getPetGallery, getPetThumb, selectPet } from "../pets";
 import { profileHome as pluginCatalogHome } from "../utils";
 import { gitBranches, gitBranchChange, gitRemoteAdd, gitRemoteRename, gitRemoteSetUrl, gitBranchUpstream } from "../git-branches";
 import { gitStashList, gitStashCreate, gitStashApply, gitStashDrop, gitStashDiff } from "../git-stash";
@@ -4151,9 +4151,12 @@ export function registerIpcHandlers(context: IpcContext): void {
   ipcMain.handle("list-plugins", (_event, profile?: string) =>
     listDashboardPlugins(profile),
   );
-  ipcMain.handle("active-pet", (_event, profile?: string) =>
-    getActivePet(typeof profile === "string" ? profile : undefined),
-  );
+  const petProfile = (profile: unknown): string | undefined => (typeof profile === "string" ? profile : undefined);
+  ipcMain.handle("active-pet", (_event, profile?: string) => getActivePet(petProfile(profile)));
+  ipcMain.handle("pet-gallery", (_event, profile?: string) => getPetGallery(petProfile(profile)));
+  ipcMain.handle("pet-select", (_event, slug: unknown, profile?: string) => selectPet(slug, petProfile(profile)));
+  ipcMain.handle("pet-disable", (_event, profile?: string) => disablePet(petProfile(profile)));
+  ipcMain.handle("pet-thumb", (_event, slug: unknown, url: unknown, profile?: string) => getPetThumb(slug, url, petProfile(profile)));
   ipcMain.handle(
     "plugin-catalog-list",
     (_event, profile?: string, force?: boolean) =>

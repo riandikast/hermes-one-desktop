@@ -41,7 +41,8 @@ function drawnFrames(image: HTMLImageElement, cols: number, rows: number): numbe
   });
 }
 
-// One sheet read per profile for the app's lifetime; selection changes apply on reload.
+// One sheet read per profile until the selection changes (notifyPetChanged).
+const PET_CHANGED = "hermes-pet-changed";
 const petCache = new Map<string, Promise<PetSheet | null>>();
 
 function loadPet(profile: string): Promise<PetSheet | null> {
@@ -68,19 +69,26 @@ function loadPet(profile: string): Promise<PetSheet | null> {
 export function useActivePet(profile?: string): PetSheet | null {
   const key = profile ?? "";
   const [state, setState] = useState<{ key: string; value: PetSheet | null } | null>(null);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const bump = (): void => setRevision((value) => value + 1);
+    window.addEventListener(PET_CHANGED, bump);
+    return () => window.removeEventListener(PET_CHANGED, bump);
+  }, []);
   useEffect(() => {
     let cancelled = false;
     void loadPet(key).then((value) => {
       if (!cancelled) setState({ key, value });
     });
     return () => { cancelled = true; };
-  }, [key]);
+  }, [key, revision]);
   return state?.key === key ? state.value : null;
 }
 
-/** Testing hook: forget cached sheets. */
-export function resetPetCache(): void {
+/** The pet selection changed (Appearance → Pet): reload sheets everywhere. */
+export function notifyPetChanged(): void {
   petCache.clear();
+  window.dispatchEvent(new Event(PET_CHANGED));
 }
 
 function PetSprite({ pet, mood }: { pet: PetSheet; mood: MascotMood }): React.JSX.Element {

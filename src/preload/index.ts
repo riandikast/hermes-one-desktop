@@ -177,6 +177,14 @@ const hermesAPI = {
     ipcRenderer.invoke("list-plugins", profile),
   getActivePet: (profile?: string): Promise<{ slug: string; name: string; spritesheet: string } | null> =>
     ipcRenderer.invoke("active-pet", profile),
+  getPetGallery: (profile?: string): Promise<import("../main/pets").PetGallery> =>
+    ipcRenderer.invoke("pet-gallery", profile),
+  selectPet: (slug: string, profile?: string): Promise<void> =>
+    ipcRenderer.invoke("pet-select", slug, profile),
+  disablePet: (profile?: string): Promise<void> =>
+    ipcRenderer.invoke("pet-disable", profile),
+  getPetThumb: (slug: string, url: string, profile?: string): Promise<string | null> =>
+    ipcRenderer.invoke("pet-thumb", slug, url, profile),
   getPluginCatalog: (
     profile?: string,
     force?: boolean,

@@ -7,8 +7,32 @@ const config: Record<string, string | null> = {};
 let home = "";
 vi.mock("./config", () => ({ getConfigValue: (key: string) => config[key] ?? null }));
 vi.mock("./utils", () => ({ profileHome: () => home }));
+const rpc = vi.fn();
+vi.mock("./dashboard-rpc", () => ({ dashboardRpc: (...args: unknown[]) => rpc(...args) }));
 
-const { getActivePet } = await import("./pets");
+const { getActivePet, getPetGallery, getPetThumb, selectPet } = await import("./pets");
+
+describe("pet gallery RPCs", () => {
+  it("normalizes pet.gallery and drops unsafe slugs", async () => {
+    rpc.mockResolvedValueOnce({ enabled: true, active: "cedar-bot", pets: [
+      { slug: "cedar-bot", displayName: "Cedar Bot", installed: true },
+      { slug: "../evil", displayName: "x" },
+      { slug: "boxcat", curated: true, spritesheetUrl: "https://x/b.webp" },
+    ] });
+    await expect(getPetGallery("work")).resolves.toEqual({ enabled: true, active: "cedar-bot", pets: [
+      { slug: "cedar-bot", displayName: "Cedar Bot", installed: true, curated: false, spritesheetUrl: "" },
+      { slug: "boxcat", displayName: "boxcat", installed: false, curated: true, spritesheetUrl: "https://x/b.webp" },
+    ] });
+    expect(rpc).toHaveBeenLastCalledWith("pet.gallery", {}, "work", 60_000);
+  });
+
+  it("validates slugs before pet.select and only forwards https thumb sources", async () => {
+    await expect(selectPet("../x")).rejects.toThrow("Invalid pet");
+    rpc.mockResolvedValue({ ok: true, dataUri: "data:image/png;base64,AA" });
+    await expect(getPetThumb("boxcat", "file:///etc/passwd")).resolves.toBe("data:image/png;base64,AA");
+    expect(rpc).toHaveBeenLastCalledWith("pet.thumb", { slug: "boxcat", url: "" }, undefined, 60_000);
+  });
+});
 
 describe("getActivePet", () => {
   beforeEach(() => {

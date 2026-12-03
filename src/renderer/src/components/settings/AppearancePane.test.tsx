@@ -38,6 +38,7 @@ beforeEach(() => {
     setGpuPreference: vi.fn().mockResolvedValue(true),
     listSystemFonts: vi.fn().mockResolvedValue([]),
     relaunchApp: vi.fn(),
+    getPetGallery: vi.fn().mockResolvedValue({ enabled: false, active: "", pets: [] }),
   };
 });
 
