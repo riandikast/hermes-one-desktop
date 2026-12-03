@@ -7,7 +7,7 @@ import { oneDark } from "@codemirror/theme-one-dark";
 import { diffLines, type DiffLine } from "./fileChanges";
 import type { ChatMessage, FileChange } from "./types";
 import { fileSummaryFooters } from "./fileChangeSummary";
-import { useCopyFileContent, useIncidentalFiles } from "./fileChangeControls";
+import { useCopyFileContent, useCurrentFileFallback, useIncidentalFiles } from "./fileChangeControls";
 import { useI18n } from "../../components/useI18n";
 
 function diffStats(change: FileChange): React.JSX.Element {
@@ -140,6 +140,7 @@ export function FileChangesDialog({
   );
 
   const diff = useMemo(() => (selected ? diffFor(selected) : null), [selected]);
+  const current = useCurrentFileFallback(selected, cwd);
 
   return (
     <AppModal
@@ -211,8 +212,14 @@ export function FileChangesDialog({
               <DiffView lines={diff} />
             ) : (
               <div className="file-changes-after-only">
-                <div className="file-changes-pane-title">After</div>
-                <ReadOnlyCode content={selected.after ?? ""} />
+                <div className="file-changes-pane-title">
+                  {current ? t("chat.fileChangeHistory.currentFile") : "After"}
+                </div>
+                {current && !current.loading && current.content === null ? (
+                  <p className="file-changes-current-unavailable">{t("chat.fileChangeHistory.currentUnavailable")}</p>
+                ) : (
+                  <ReadOnlyCode content={current ? current.content ?? "" : selected.after ?? ""} />
+                )}
               </div>
             )}
           </div>

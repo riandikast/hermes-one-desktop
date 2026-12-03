@@ -8,7 +8,7 @@ Type a standalone @ on an empty terminal input line to open all Commands templat
 
 The picker writes the exact command to the current terminal, never creating a tab. Main retains its shell kind and quotes an optional saved cwd; blank or absent cwd leaves the current directory unchanged. Opening and cancelling do not execute. Failed writes allow retry.
 
-PowerShell uses literal paths, POSIX shells quote apostrophes, and cmd uses cd /d across drives. Control characters in cwd and cmd expansion characters are rejected rather than interpreted. Focused terminal-session tests use fake PTYs; no user commands execute.
+Templates run from their saved folder and the terminal then returns to the folder the user was in, even when the command fails or is interrupted: PowerShell uses `Push-Location -LiteralPath` with `try/finally Pop-Location`, cmd uses `pushd … & popd` (drive-switching), and POSIX shells remember `$PWD` (no subshell, so exports/activations persist). POSIX shells quote apostrophes. Control characters in cwd and cmd expansion characters are rejected rather than interpreted. Focused terminal-session tests use fake PTYs; no user commands execute.
 
 The chat toolbar Terminal button sits between the folder and Git controls. Clicking it or pressing Ctrl/Cmd+T toggles the retained terminal dialog. Opening creates one session only if the dock is empty. Creation is single-flight; rerenders do not retry. Reopening after failure permits retry. Closing hides the mounted dock, preserving sessions; never-opened chats create nothing.
 

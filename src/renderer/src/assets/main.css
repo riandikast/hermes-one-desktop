@@ -25667,6 +25667,11 @@ body:has(.shell-vibrant),
   opacity: 0.5;
   cursor: default;
 }
+.file-changes-current-unavailable {
+  margin: 16px;
+  color: var(--text-secondary);
+  font-size: calc(12.5px * var(--font-scale));
+}
 .file-changes-copy-status {
   margin: 6px 2px 0;
   font-size: calc(11.5px * var(--font-scale));

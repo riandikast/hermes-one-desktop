@@ -42,6 +42,8 @@ export default {
     copyFailed: "Could not copy path. Try again.",
     showAll: "Show all ({{count}} more)",
     hideHelpers: "Hide helper scripts",
+    currentFile: "Current file",
+    currentUnavailable: "No snapshot was recorded and the file cannot be read now.",
     noCwd: "Attach a working folder to locate this path.",
     created: "Created",
     deleted: "Deleted",

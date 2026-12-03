@@ -528,3 +528,30 @@ describe("helper scripts and per-file copy", () => {
   });
 });
 
+describe("path-only changes", () => {
+  const pathOnly: FileChange = { path: "src/app.ts", before: null, after: null, beforeKnown: false };
+
+  it("shows the current file instead of an empty After pane", async () => {
+    const readFile = vi.fn().mockResolvedValue({ content: "export const live = 1;", truncated: false });
+    window.hermesAPI = { isRemoteMode: vi.fn().mockResolvedValue(false), readFile } as unknown as typeof window.hermesAPI;
+    renderWithI18n(<FileChangesDialog changes={[pathOnly]} cwd="C:/repo" onClose={vi.fn()} />);
+    expect(screen.getByText("Current file")).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector(".file-changes-code")?.textContent).toContain("export const live = 1;"));
+    expect(readFile).toHaveBeenCalledExactlyOnceWith("C:/repo/src/app.ts", Number.MAX_SAFE_INTEGER);
+  });
+
+  it("says so when the file cannot be read now", async () => {
+    window.hermesAPI = { isRemoteMode: vi.fn().mockResolvedValue(false), readFile: vi.fn().mockResolvedValue(null) } as unknown as typeof window.hermesAPI;
+    renderWithI18n(<FileChangesDialog changes={[pathOnly]} cwd="C:/repo" onClose={vi.fn()} />);
+    await screen.findByText("No snapshot was recorded and the file cannot be read now.");
+  });
+
+  it("keeps recorded after-content instead of reading disk", () => {
+    const readFile = vi.fn();
+    window.hermesAPI = { isRemoteMode: vi.fn(), readFile } as unknown as typeof window.hermesAPI;
+    renderWithI18n(<FileChangesDialog changes={[{ ...pathOnly, after: "recorded" }]} cwd="C:/repo" onClose={vi.fn()} />);
+    expect(screen.getByText("After")).toBeInTheDocument();
+    expect(readFile).not.toHaveBeenCalled();
+  });
+});
+

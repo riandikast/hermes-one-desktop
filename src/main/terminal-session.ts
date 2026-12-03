@@ -114,19 +114,25 @@ export function writeToSession(id: string, data: string, cwd?: string): void {
   const parts = splitCommandLines(data);
   if (cwd?.trim()) {
     if (/[\x00-\x1f\x7f]/.test(cwd)) throw new Error("Invalid cwd");
+    // The template runs FROM its saved folder, then the terminal returns to
+    // where the user was, whether the command succeeded, failed or was
+    // interrupted. A failed change of folder runs nothing and moves nothing.
     if (session.shell === "pwsh") {
       const quoted = cwd.replace(/'/g, "''");
       const body = parts.lines.join("; ");
-      data = `Set-Location -LiteralPath '${quoted}'; if ($?) { ${body} }${parts.enter}`;
+      data = `Push-Location -LiteralPath '${quoted}'; if ($?) { try { ${body} } finally { Pop-Location } }${parts.enter}`;
     } else if (session.shell === "cmd") {
       // cmd expands these even inside quotes; reject rather than change the path.
       if (/["%!]/.test(cwd)) throw new Error("Unsupported cmd cwd");
-      // cmd cannot chain with `;`, so each line is parenthesized and `&&`-joined.
+      // cmd cannot chain with `;`, so each line is parenthesized and `&&`-joined;
+      // `& popd` runs regardless of the commands' result (pushd also switches drives).
       const chained = parts.lines.map((line) => `(${line})`).join(" && ");
-      data = `cd /d "${cwd}" && ${chained}${parts.enter}`;
+      data = `pushd "${cwd}" && (${chained} & popd)${parts.enter}`;
     } else {
       const quoted = cwd.replace(/'/g, "'\\''");
-      data = `cd -- '${quoted}' && { ${parts.lines.join("; ")}; }${parts.enter}`;
+      // POSIX sh has no pushd; remember the folder in a variable instead of a
+      // subshell so templates that export/activate still affect this shell.
+      data = `__hermes_cwd=$PWD; cd -- '${quoted}' && { ${parts.lines.join("; ")}; }; cd -- "$__hermes_cwd"${parts.enter}`;
     }
   } else if (parts.lines.length > 1) {
     // No cwd to wrap, but still keep a multi-line template as ONE submission so

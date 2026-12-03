@@ -24,9 +24,9 @@ describe("template writes reuse the PTY shell", () => {
     } finally { killSession(id); }
   });
   it.each([
-    ["pwsh.exe", "D:/O'Brien [x] $value", "Set-Location -LiteralPath 'D:/O''Brien [x] $value'; if ($?) { echo exact }\r"],
-    ["cmd.exe", "D:\\saved project & files", 'cd /d "D:\\saved project & files" && (echo exact)\r'],
-    ["/bin/bash", "/saved/O'Brien $value", "cd -- '/saved/O'\\''Brien $value' && { echo exact; }\r"],
+    ["pwsh.exe", "D:/O'Brien [x] $value", "Push-Location -LiteralPath 'D:/O''Brien [x] $value'; if ($?) { try { echo exact } finally { Pop-Location } }\r"],
+    ["cmd.exe", "D:\\saved project & files", 'pushd "D:\\saved project & files" && ((echo exact) & popd)\r'],
+    ["/bin/bash", "/saved/O'Brien $value", "__hermes_cwd=$PWD; cd -- '/saved/O'\\''Brien $value' && { echo exact; }; cd -- \"$__hermes_cwd\"\r"],
   ])("quotes saved cwd for %s", (shell, cwd, expected) => {
     const { id, write, spawn } = session(shell);
     try {
@@ -60,9 +60,9 @@ describe("template writes reuse the PTY shell", () => {
   // Real template: "Flutter PUBG" is `flutter clean\nflutter pub get`. Written
   // raw, the second line raced the first command's prompt.
   it.each([
-    ["pwsh.exe", "D:/proj", "Set-Location -LiteralPath 'D:/proj'; if ($?) { flutter clean; flutter pub get }\r"],
-    ["cmd.exe", "D:/proj", 'cd /d "D:/proj" && (flutter clean) && (flutter pub get)\r'],
-    ["/bin/bash", "/proj", "cd -- '/proj' && { flutter clean; flutter pub get; }\r"],
+    ["pwsh.exe", "D:/proj", "Push-Location -LiteralPath 'D:/proj'; if ($?) { try { flutter clean; flutter pub get } finally { Pop-Location } }\r"],
+    ["cmd.exe", "D:/proj", 'pushd "D:/proj" && ((flutter clean) && (flutter pub get) & popd)\r'],
+    ["/bin/bash", "/proj", "__hermes_cwd=$PWD; cd -- '/proj' && { flutter clean; flutter pub get; }; cd -- \"$__hermes_cwd\"\r"],
   ])("joins a multi-line template into one submission for %s", (shell, cwd, expected) => {
     const { id, write } = session(shell);
     try {
