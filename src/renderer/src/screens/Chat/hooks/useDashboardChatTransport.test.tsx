@@ -1,6 +1,8 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { decodeKnowledgePrompt, encodeKnowledgePrompt, originalKnowledgePrompt } from "../../../../../shared/knowledge-envelope";
 import { dbItemsToChatMessages } from "../sessionHistory";
+import { ToolFilePreview } from "../ToolFilePreview";
+import { previewFiles } from "../toolFilePreviewModel";
 import {
   useEffect,
   useRef,
@@ -113,6 +115,7 @@ function Harness({
   initialPlanMode = false,
   contextFolder = null,
   contextFolders,
+  preview = false,
   modelBaseUrl,
   profile,
   onDashboardUnavailable,
@@ -132,6 +135,7 @@ function Harness({
   initialPlanMode?: boolean;
   contextFolder?: string | null;
   contextFolders?: string[];
+  preview?: boolean;
   modelBaseUrl?: string;
   profile?: string;
   onDashboardUnavailable?: (reason: string) => void;
@@ -166,6 +170,7 @@ function Harness({
     activeTurnRef,
     contextFolder,
     contextFolders,
+    preview,
     connectionMode,
     enabled: true,
     fallbackOnUnavailable,
@@ -226,7 +231,11 @@ function Harness({
     isLoading,
   ]);
 
-  return history ? <FileChangeHistoryDialog sessionId={null} messages={messages} onClose={() => {}} /> : null;
+  if (history) return <FileChangeHistoryDialog sessionId={null} messages={messages} onClose={() => {}} />;
+  // End-to-end harness: the live transport feeds the real preview pane.
+  return preview ? (
+    <ToolFilePreview messages={messages} enabled running={isLoading} active local baseDir="C:/repo" />
+  ) : null;
 }
 
 const payloadRejection = 'Provider said: HTTP 422: [422]: {"error":{"code":"VALIDATION_ERROR","message":"Input exceeds proxy payload limit.","request_id":"req_test"}}';
@@ -3441,5 +3450,30 @@ describe("large-context model switch guard", () => {
     expect(modelSwitchReportedSuccess(SUCCESS)).toBe(true);
     // And the guard text alone must never count as success.
     expect(modelSwitchReportedSuccess(GUARD)).toBe(false);
+  });
+});
+
+
+describe("live tool-call preview pipeline", () => {
+  it("lights up the pane from a real gateway tool event", async () => {
+    dashboardMock.request.mockImplementation(async (method) => {
+      if (method === "session.create") return { session_id: "live", stored_session_id: "stored" };
+      if (method === "session.status") return { output: "Model: bad-model (bad-provider)" };
+      if (method === "model.options") return { model: "bad-model", provider: "bad-provider" };
+      return {};
+    });
+    Object.assign(window.hermesAPI, { captureWorkspaceSnapshot: vi.fn(), getFolderIndex: vi.fn(async () => ""), getActivePet: vi.fn(async () => null), readFile: vi.fn(async () => ({ content: "const a = 1;", truncated: false })), recordSessionFileChanges: vi.fn(async () => true) });
+    const api: HarnessApi = {};
+    const view = render(<Harness api={api} contextFolder="C:/repo" preview previewForced />);
+    await act(async () => { await api.send?.("patch the server file"); });
+    await act(async () => {
+      dashboardMock.onEvent?.({ type: "tool.start", session_id: "live", payload: { name: "patch", tool_id: "t1", args: { path: "C:/repo/src/app.ts", old_string: "const a = 1;", new_string: "const a = 2;" } } });
+    });
+    // The gateway event landed as a transcript tool row with structured args.
+    expect((api.messages ?? []).some((row) => row.kind === "tool_call" && row.name === "patch")).toBe(true);
+    // The harness-fed pane (running forced: this mock turn dies early) shows it.
+    expect(document.querySelector(".tool-file-preview-verb")?.textContent).toContain("Patching");
+    expect(document.querySelector(".tool-mascot")).not.toBeNull();
+    view.unmount();
   });
 });
