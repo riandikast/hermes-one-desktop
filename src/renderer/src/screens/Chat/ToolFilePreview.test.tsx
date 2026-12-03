@@ -445,7 +445,7 @@ it.each([
 });
 
 describe("tab strip auto-scroll", () => {
-  const call = (name: string, status?: string): ChatMessage => ({
+  const call = (name: string, status?: "running" | "completed" | "failed"): ChatMessage => ({
     id: name, kind: "tool_call", role: "agent", callId: name, name: "patch", status,
     args: JSON.stringify({ path: `C:/repo/${name}.ts`, old_string: "a", new_string: "b" }),
   });
@@ -456,7 +456,7 @@ describe("tab strip auto-scroll", () => {
   });
 
   const tabs = (container: HTMLElement): HTMLElement[] =>
-    [...container.querySelectorAll("button[role=tab]")];
+    [...container.querySelectorAll<HTMLElement>("button[role=tab]")];
 
   it("keeps the latest tab visible while following, but not while reading history", () => {
     const { container, rerender } = render(<ToolFilePreview {...props} messages={[messages[0], call("a.ts")]} />);
