@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
-import { FileCode2 } from "lucide-react";
+import { ToolMascot, type MascotMood } from "./ToolMascot";
 import { basicSetup } from "codemirror";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -277,6 +277,23 @@ export function AnimatedFileCode({
   );
 }
 
+const VERBS: Record<FileToolPreview["operation"], [running: string, done: string]> = {
+  Read: ["Reading", "Read"],
+  Write: ["Writing", "Wrote"],
+  Patch: ["Patching", "Patched"],
+};
+
+function previewVerb(file: FileToolPreview): string {
+  if (file.status === "failed") return "Tool failed";
+  return VERBS[file.operation][file.status === "running" ? 0 : 1];
+}
+
+function mascotMood(file: FileToolPreview): MascotMood {
+  if (file.status === "failed") return "failed";
+  if (file.status === "completed") return "done";
+  return file.operation === "Read" ? "read" : "write";
+}
+
 const PreviewBody = memo(function PreviewBody({
   file,
   local,
@@ -336,22 +353,23 @@ const PreviewBody = memo(function PreviewBody({
   const limited =
     text.before.length > FILE_PREVIEW_LIMIT ||
     text.after.length > FILE_PREVIEW_LIMIT;
+  const name = file.path.split(/[\\/]/).at(-1) ?? file.path;
   return (
     <>
-      <header className="tool-file-preview-header">
-        <FileCode2 size={16} aria-hidden="true" />
-        <span title={file.path}>{file.path.split(/[\\/]/).at(-1)}</span>
-        <span className="tool-file-preview-operation">{file.operation}</span>
+      <header className="tool-file-preview-stage" data-status={file.status}>
+        <ToolMascot mood={mascotMood(file)} />
+        <div className="tool-file-preview-stage-text">
+          <span className="tool-file-preview-verb" role="status">
+            {previewVerb(file)}
+            {text.excerpt ? " · patch excerpt" : ""}
+          </span>
+          <span className="tool-file-preview-file" title={file.path}>{name}</span>
+          <span className="tool-file-preview-path" title={file.path}>
+            {file.path.slice(0, file.path.length - name.length).replace(/[\\/]$/, "")}
+          </span>
+        </div>
+        {file.status === "running" && <span className="tool-file-preview-progress" aria-hidden="true" />}
       </header>
-      <div className="tool-file-preview-path" title={file.path}>
-        {file.path}
-      </div>
-      <div className="tool-file-preview-status" role="status">
-        {file.status === "failed"
-          ? "Tool failed"
-          : "Read-only · animated tool replay"}
-        {text.excerpt ? " · patch excerpt" : ""}
-      </div>
       <AnimatedFileCode
         key={file.id}
         path={file.path}
@@ -443,10 +461,9 @@ function PreviewTabs({
             }}
             onClick={() => setSelected(entry.key)}
           >
+            <span className="tool-file-preview-tab-dot" data-status={entry.file.status} aria-hidden="true" />
             {entry.agent} · {entry.file.path.split(/[\\/]/).at(-1)}
-            <span className="tool-file-preview-tab-status">
-              {entry.file.status}
-            </span>
+            <span className="sr-only"> · {entry.file.status}</span>
           </button>
         ))}
         {agents

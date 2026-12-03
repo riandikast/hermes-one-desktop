@@ -423,3 +423,24 @@ it("reports unavailable and capped files without misrepresenting their payload a
   render(<ToolFilePreview {...props} />);
   await screen.findByText("Preview limited to 64 KB");
 });
+
+it.each([
+  ["read_file", "running", "read", "Reading"],
+  ["patch", "running", "write", "Patching"],
+  ["write_file", "completed", "done", "Wrote"],
+  ["patch", "failed", "failed", "Tool failed"],
+] as const)("shows the courier mascot and verb for %s %s", (name, status, mood, verb) => {
+  const rows: ChatMessage[] = [
+    { id: "u", role: "user", content: "go" },
+    { id: "t", kind: "tool_call", role: "agent", callId: "t", name, status, args: JSON.stringify({ path: "C:/repo/src/a.ts", old_string: "old", new_string: "new", content: "x" }) },
+  ];
+  const { container } = render(<ToolFilePreview {...props} messages={rows} />);
+  expect(container.querySelector(".tool-mascot")?.getAttribute("data-mood")).toBe(mood);
+  expect(container.querySelector(".tool-mascot")?.getAttribute("aria-hidden")).toBe("true");
+  expect(screen.getByRole("status").textContent?.startsWith(verb)).toBe(true);
+  expect(container.querySelector(".tool-file-preview-file")?.textContent).toBe("a.ts");
+  expect(container.querySelector(".tool-file-preview-tab-dot")?.getAttribute("data-status")).toBe(status);
+  expect(screen.getByRole("tab").textContent).toContain(status);
+  expect(container.querySelector(".tool-file-preview-progress") !== null).toBe(status === "running");
+});
+

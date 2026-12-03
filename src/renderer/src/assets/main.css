@@ -25999,13 +25999,101 @@ body:has(.shell-vibrant),
 .tool-file-preview-tabs button { flex-shrink: 0; background: transparent; color: var(--text-secondary); border: 1px solid transparent; padding: 6px 8px; border-radius: var(--radius-sm); font-size: calc(11px * var(--font-scale)); cursor: pointer; }
 .tool-file-preview-tabs button[aria-selected="true"] { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border); }
 .tool-file-preview-tabs button:focus-visible { outline: 2px solid var(--accent); }
-.tool-file-preview-tab-status { margin-left: 6px; color: var(--text-secondary); }
+.tool-file-preview-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.tool-file-preview-tab-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--text-muted); }
+.tool-file-preview-tab-dot[data-status="running"] { background: var(--accent); animation: tool-dot-pulse 1.4s ease-in-out infinite; }
+.tool-file-preview-tab-dot[data-status="completed"] { background: var(--success); }
+.tool-file-preview-tab-dot[data-status="failed"] { background: var(--error); }
+@keyframes tool-dot-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 0%, transparent); }
+}
 .tool-file-preview-waiting { padding: 6px; white-space: nowrap; color: var(--text-secondary); font-size: calc(11px * var(--font-scale)); }
-.tool-file-preview-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px 4px; }
-.tool-file-preview-header > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tool-file-preview-operation { color: var(--accent-text); font-size: calc(11px * var(--font-scale)); }
-.tool-file-preview-path { padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); font-size: calc(11px * var(--font-scale)); }
-.tool-file-preview-status, .tool-file-preview-note { padding: 8px 12px; color: var(--text-secondary); font-size: calc(11px * var(--font-scale)); }
+.tool-file-preview-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent);
+  flex-shrink: 0;
+}
+.tool-file-preview-stage-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.tool-file-preview-verb { font-size: calc(11px * var(--font-scale)); font-weight: 600; letter-spacing: 0.02em; color: var(--accent-text); }
+.tool-file-preview-stage[data-status="running"] .tool-file-preview-verb::after { content: "…"; display: inline-block; animation: tool-verb-dots 1.2s steps(4, end) infinite; overflow: hidden; vertical-align: bottom; width: 1.2em; }
+.tool-file-preview-stage[data-status="completed"] .tool-file-preview-verb { color: var(--success); }
+.tool-file-preview-stage[data-status="failed"] .tool-file-preview-verb { color: var(--error); }
+.tool-file-preview-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(13px * var(--font-scale)); }
+.tool-file-preview-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--text-secondary); font-size: calc(11px * var(--font-scale)); }
+.tool-file-preview-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 0 / 40% 100% no-repeat;
+  animation: tool-progress-sweep 1.3s ease-in-out infinite;
+}
+@keyframes tool-progress-sweep { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@keyframes tool-verb-dots { from { width: 0; } to { width: 1.2em; } }
+.tool-file-preview-note { padding: 8px 12px; color: var(--text-secondary); font-size: calc(11px * var(--font-scale)); }
+
+/* Hermes the courier: decorative mascot. Each mood shows its own prop. */
+.tool-mascot { flex-shrink: 0; overflow: visible; }
+.tool-mascot * { transform-box: fill-box; transform-origin: center; }
+.tool-mascot-shadow { fill: color-mix(in srgb, var(--text-primary) 14%, transparent); }
+.tool-mascot-body { fill: color-mix(in srgb, var(--accent-text) 72%, var(--accent)); stroke: color-mix(in srgb, var(--accent-text) 55%, #fff); stroke-width: 1.2; }
+.tool-mascot-shine { fill: rgba(255, 255, 255, 0.28); }
+.tool-mascot-cap { fill: color-mix(in srgb, var(--accent) 70%, #000); }
+.tool-mascot-wing { fill: color-mix(in srgb, var(--accent) 22%, #fff); stroke: color-mix(in srgb, var(--accent) 70%, #000); stroke-width: 1.2; stroke-linejoin: round; }
+.tool-mascot-wing-left { transform-origin: right center; }
+.tool-mascot-wing-right { transform-origin: left center; }
+.tool-mascot-eye { fill: #fff; }
+.tool-mascot-eyes { filter: drop-shadow(0 0 0.6px rgba(0, 0, 0, 0.6)); }
+.tool-mascot-x { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; opacity: 0; }
+.tool-mascot-mouth { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+.tool-mascot-cheek { fill: rgba(255, 128, 160, 0.5); }
+.tool-mascot-lens { fill: color-mix(in srgb, #fff 30%, transparent); stroke: var(--text-primary); stroke-width: 2.2; stroke-linecap: round; opacity: 0; }
+.tool-mascot-quill path:first-child { fill: var(--warning); stroke: color-mix(in srgb, var(--warning) 60%, #000); stroke-width: 1; }
+.tool-mascot-quill path:last-child { fill: none; stroke: var(--text-primary); stroke-width: 1.6; stroke-linecap: round; }
+.tool-mascot-quill { opacity: 0; transform-origin: left bottom; }
+.tool-mascot-spark { fill: var(--warning); opacity: 0; }
+
+.tool-mascot .tool-mascot-figure { animation: tool-mascot-bob 2.2s ease-in-out infinite; }
+.tool-mascot[data-mood="read"] .tool-mascot-wing,
+.tool-mascot[data-mood="write"] .tool-mascot-wing { animation: tool-mascot-flap 0.5s ease-in-out infinite alternate; }
+.tool-mascot[data-mood="read"] .tool-mascot-lens { opacity: 1; animation: tool-mascot-scan 1.6s ease-in-out infinite; }
+.tool-mascot[data-mood="read"] .tool-mascot-eyes { animation: tool-mascot-scan 1.6s ease-in-out infinite; }
+.tool-mascot[data-mood="write"] .tool-mascot-quill { opacity: 1; animation: tool-mascot-scribble 0.42s ease-in-out infinite alternate; }
+.tool-mascot[data-mood="write"] .tool-mascot-eyes { transform: translateY(1.5px); }
+.tool-mascot[data-mood="done"] .tool-mascot-figure { animation: tool-mascot-hop 0.6s cubic-bezier(.3, 1.6, .5, 1) 1; }
+.tool-mascot[data-mood="done"] .tool-mascot-spark { opacity: 1; animation: tool-mascot-twinkle 1.6s ease-in-out infinite; }
+.tool-mascot[data-mood="done"] .tool-mascot-eye { transform: scaleY(0.35); }
+.tool-mascot[data-mood="failed"] .tool-mascot-figure { animation: tool-mascot-wobble 0.5s ease-in-out 2; filter: saturate(0.35); }
+.tool-mascot[data-mood="failed"] .tool-mascot-eyes { opacity: 0; }
+.tool-mascot[data-mood="failed"] .tool-mascot-x { opacity: 1; }
+.tool-mascot[data-mood="failed"] .tool-mascot-mouth { transform: translateY(2px) scaleY(-1); }
+.tool-mascot[data-mood="failed"] .tool-mascot-cheek { opacity: 0; }
+
+@keyframes tool-mascot-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
+@keyframes tool-mascot-flap { from { transform: rotate(-6deg) scaleY(1); } to { transform: rotate(10deg) scaleY(0.82); } }
+@keyframes tool-mascot-scan { 0%, 100% { transform: translateX(-2.5px); } 50% { transform: translateX(2.5px); } }
+@keyframes tool-mascot-scribble { from { transform: rotate(-8deg) translateY(0); } to { transform: rotate(6deg) translateY(-1.5px); } }
+@keyframes tool-mascot-hop { 0% { transform: translateY(0); } 45% { transform: translateY(-7px) scale(1.04, 0.97); } 100% { transform: translateY(0); } }
+@keyframes tool-mascot-twinkle { 0%, 100% { transform: scale(0.7) rotate(0); } 50% { transform: scale(1.15) rotate(25deg); } }
+@keyframes tool-mascot-wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+
+/* The line being written glows while the replay types it. */
+.tool-file-preview-code[data-animating="true"] .cm-activeLine { background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tool-mascot *,
+  .tool-mascot .tool-mascot-figure,
+  .tool-file-preview-progress,
+  .tool-file-preview-tab-dot,
+  .tool-file-preview-verb::after { animation: none !important; }
+}
 
 /* ---- Right rail: agent HTML visualization ---- */
 .visualization-preview-header {
