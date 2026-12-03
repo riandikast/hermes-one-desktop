@@ -175,6 +175,8 @@ const hermesAPI = {
     ipcRenderer.invoke("get-fallback-providers", profile),
   listPlugins: (profile?: string): Promise<import("../shared/plugins").DashboardPluginList> =>
     ipcRenderer.invoke("list-plugins", profile),
+  getActivePet: (profile?: string): Promise<{ slug: string; name: string; spritesheet: string } | null> =>
+    ipcRenderer.invoke("active-pet", profile),
   getPluginCatalog: (
     profile?: string,
     force?: boolean,

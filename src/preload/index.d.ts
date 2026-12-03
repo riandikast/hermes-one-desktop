@@ -315,6 +315,8 @@ interface HermesAPI {
   ) => Promise<import("../main/model-extras").MoaConfig>;
   getFallbackProviders: (profile?: string) => Promise<import("../main/model-extras").FallbackEntry[]>;
   listPlugins: (profile?: string) => Promise<import("../shared/plugins").DashboardPluginList>;
+  /** The pet selected via `display.pet` (petdex spritesheet as a data URL), or null. */
+  getActivePet: (profile?: string) => Promise<{ slug: string; name: string; spritesheet: string } | null>;
   getPluginCatalog: (
     profile?: string,
     force?: boolean,

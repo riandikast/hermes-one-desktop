@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ToolMascot, type MascotMood } from "./ToolMascot";
+import { ToolMascot, useActivePet, type MascotMood, type PetSheet } from "./ToolMascot";
 import { basicSetup } from "codemirror";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -297,9 +297,11 @@ function mascotMood(file: FileToolPreview): MascotMood {
 const PreviewBody = memo(function PreviewBody({
   file,
   local,
+  pet,
 }: {
   file: FileToolPreview;
   local: boolean;
+  pet: PetSheet | null;
 }): React.JSX.Element | null {
   const [snapshot, setSnapshot] = useState<{
     id: string;
@@ -357,7 +359,7 @@ const PreviewBody = memo(function PreviewBody({
   return (
     <>
       <header className="tool-file-preview-stage" data-status={file.status}>
-        <ToolMascot mood={mascotMood(file)} />
+        <ToolMascot mood={mascotMood(file)} pet={pet} />
         <div className="tool-file-preview-stage-text">
           <span className="tool-file-preview-verb" role="status">
             {previewVerb(file)}
@@ -393,14 +395,17 @@ function PreviewTabs({
   agents,
   baseDir,
   local,
+  profile,
   onShowVisualization,
 }: {
   messages: readonly ChatMessage[];
   agents: readonly PreviewAgent[];
   baseDir?: string;
   local: boolean;
+  profile?: string;
   onShowVisualization?: () => void;
 }): React.JSX.Element | null {
+  const pet = useActivePet(profile);
   const candidates = useMemo(
     () =>
       [{ id: "main", label: "Main", messages }, ...agents].flatMap((agent) => {
@@ -502,6 +507,7 @@ function PreviewTabs({
           <PreviewBody
             key={current.key}
             file={current.file}
+            pet={pet}
             local={local && /^(?:[A-Za-z]:[\\/]|\/)/.test(current.file.path)}
           />
         ) : (
@@ -522,6 +528,7 @@ export function ToolFilePreview({
   active,
   local,
   baseDir,
+  profile,
   agents = EMPTY_AGENTS,
   onShowVisualization,
 }: {
@@ -532,6 +539,8 @@ export function ToolFilePreview({
   active: boolean;
   local: boolean;
   baseDir?: string;
+  /** Profile whose selected pet (display.pet) plays the mascot. */
+  profile?: string;
   onShowVisualization?: () => void;
 }): React.JSX.Element | null {
   return enabled && running && active ? (
@@ -540,6 +549,7 @@ export function ToolFilePreview({
       agents={agents}
       baseDir={baseDir}
       local={local}
+      profile={profile}
       onShowVisualization={onShowVisualization}
     />
   ) : null;

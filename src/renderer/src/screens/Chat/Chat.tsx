@@ -2947,6 +2947,7 @@ function Chat({
             active={active}
             local={connectionMode === "local"}
             baseDir={contextFolders[0]}
+            profile={profile}
             onShowVisualization={
               visualizationVisible
                 ? () => setSidePreviewChoice("visualization")

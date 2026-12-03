@@ -26076,6 +26076,13 @@ body:has(.shell-vibrant),
 .tool-mascot[data-mood="failed"] .tool-mascot-mouth { transform: translateY(2px) scaleY(-1); }
 .tool-mascot[data-mood="failed"] .tool-mascot-cheek { opacity: 0; }
 
+.tool-mascot-pet {
+  display: inline-block;
+  background-repeat: no-repeat;
+  background-position-x: 0;
+  image-rendering: auto;
+}
+@keyframes tool-pet-frames { to { background-position-x: var(--pet-strip); } }
 @keyframes tool-mascot-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
 @keyframes tool-mascot-flap { from { transform: rotate(-6deg) scaleY(1); } to { transform: rotate(10deg) scaleY(0.82); } }
 @keyframes tool-mascot-scan { 0%, 100% { transform: translateX(-2.5px); } 50% { transform: translateX(2.5px); } }
@@ -26090,6 +26097,7 @@ body:has(.shell-vibrant),
 @media (prefers-reduced-motion: reduce) {
   .tool-mascot *,
   .tool-mascot .tool-mascot-figure,
+  .tool-mascot-pet,
   .tool-file-preview-progress,
   .tool-file-preview-tab-dot,
   .tool-file-preview-verb::after { animation: none !important; }
