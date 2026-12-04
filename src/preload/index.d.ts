@@ -1062,6 +1062,7 @@ interface HermesAPI {
       model: string;
       contextFolders: string[];
       parentSessionId?: string | null;
+      endedAt?: number | null;
     }>
   >;
   syncSessionCache: () => Promise<
@@ -1075,6 +1076,7 @@ interface HermesAPI {
       model: string;
       contextFolders: string[];
       parentSessionId?: string | null;
+      endedAt?: number | null;
     }>
   >;
   getSubagentGcDays: () => Promise<number>;

@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -26,6 +27,12 @@ import {
 import { Bell, BellOff, Check, Users } from "lucide-react";
 import ProfileAvatar from "../../components/common/ProfileAvatar";
 import { CreateGroupChatModal } from "../../components/CreateGroupChatModal";
+import {
+  isRunningSubagent,
+  nestSubagents,
+  pageTopLevel,
+  subagentLabel,
+} from "./subagentGroups";
 import SidebarSessionMenu, {
   type SidebarMenuProject,
   type SidebarMenuTarget,
@@ -59,8 +66,10 @@ interface RecentSession {
    * which reads wrong for a session used long after it was created.
    */
   lastActiveAt?: number;
-  /** Set for subagent/branch runs — hidden from the default list. */
+  /** Set for subagent runs — nested under their parent row (see subagentGroups). */
   parentSessionId?: string | null;
+  /** state.db `ended_at`; null = the run is still live. */
+  endedAt?: number | null;
 }
 
 interface GroupChatRecord {
@@ -105,9 +114,6 @@ const PROJECTS_OPEN_KEY = "hermes.sidebar.projectsOpen";
 const CHATS_OPEN_KEY = "hermes.sidebar.chatsOpen";
 const FOLDERS_CLOSED_KEY = "hermes.sidebar.closedProjectFolders";
 const PINNED_OPEN_KEY = "hermes.sidebar.pinnedOpen";
-// Subagent runs (parentSessionId set) are filtered from the default list;
-// the toggle reveals them so they stay deletable.
-export const SHOW_SUBAGENT_RUNS_KEY = "hermes.sidebar.showSubagentRuns";
 // Pinned session ids live in localStorage like the disclosure state — pinning
 // is a desktop-only UI affordance, not part of the agent session schema.
 export const PINNED_IDS_KEY = "hermes.sidebar.pinnedSessions";
@@ -174,15 +180,19 @@ export function storePinned(
   }
 }
 
-function targetPathCount(
+function targetPathIds(
   path: string,
   chats: RecentSession[],
   pinned: RecentSession[],
   groups: Array<{ path: string; name: string; sessions: RecentSession[] }>,
-): number {
-  if (path === "__chats__") return chats.length;
-  if (path === "__pinned__") return pinned.length;
-  return groups.find((g) => g.path === path)?.sessions.length ?? 0;
+): string[] {
+  const list =
+    path === "__chats__"
+      ? chats
+      : path === "__pinned__"
+        ? pinned
+        : (groups.find((g) => g.path === path)?.sessions ?? []);
+  return list.map((s) => s.id);
 }
 
 function readStoredOpen(key: string): boolean {
@@ -190,16 +200,6 @@ function readStoredOpen(key: string): boolean {
     return localStorage.getItem(key) !== "false";
   } catch {
     return true;
-  }
-}
-
-function readStoredBool(key: string, defaultValue: boolean): boolean {
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return defaultValue;
-    return raw === "true";
-  } catch {
-    return defaultValue;
   }
 }
 
@@ -233,7 +233,10 @@ function sameSessions(a: RecentSession[], b: RecentSession[]): boolean {
       // Recency feeds the "sort by last update" order, so a changed timestamp
       // must count as a change or the groups would not re-order.
       a[i].startedAt !== b[i].startedAt ||
-      a[i].lastActiveAt !== b[i].lastActiveAt
+      a[i].lastActiveAt !== b[i].lastActiveAt ||
+      // A subagent finishing flips its status dot, and nesting follows the parent.
+      a[i].endedAt !== b[i].endedAt ||
+      a[i].parentSessionId !== b[i].parentSessionId
     ) {
       return false;
     }
@@ -502,10 +505,10 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
   const [pinnedOpen, setPinnedOpen] = useState(() =>
     readStoredOpen(PINNED_OPEN_KEY),
   );
-  // Subagent/branch runs are hidden by default; the toggle reveals them
-  // (with delete support) so nothing becomes unreachable.
-  const [showSubagentRuns, setShowSubagentRuns] = useState(() =>
-    readStoredBool(SHOW_SUBAGENT_RUNS_KEY, false),
+  // Parent ids whose subagent group is expanded. Session-only on purpose:
+  // groups start collapsed so the list stays short after a restart.
+  const [expandedAgentGroups, setExpandedAgentGroups] = useState<Set<string>>(
+    () => new Set(),
   );
   // Row whose context menu is open, anchored to viewport coordinates.
   const [menuTarget, setMenuTarget] = useState<SidebarMenuTarget | null>(null);
@@ -604,28 +607,6 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
     storePinned(activeProfile, pinnedIds, pinnedMeta);
   }, [activeProfile, pinnedIds, pinnedMeta]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(SHOW_SUBAGENT_RUNS_KEY, String(showSubagentRuns));
-    } catch {
-      /* ignore */
-    }
-    // Let the sidebar footer's subagent button reflect the state.
-    window.dispatchEvent(
-      new CustomEvent("hermes-sidebar-subagents-changed", {
-        detail: showSubagentRuns,
-      }),
-    );
-  }, [showSubagentRuns]);
-
-  // The sidebar footer's subagent button toggles the same filter.
-  useEffect(() => {
-    const onToggle = (): void => setShowSubagentRuns((v) => !v);
-    window.addEventListener("hermes-sidebar-toggle-subagents", onToggle);
-    return () =>
-      window.removeEventListener("hermes-sidebar-toggle-subagents", onToggle);
-  }, []);
-
   const normalizeRows = useCallback<
     (
       list: Array<{
@@ -636,16 +617,16 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
         startedAt?: number;
         lastActiveAt?: number;
         parentSessionId?: string | null;
+        endedAt?: number | null;
       }>,
       limit?: number,
-    ) => RecentSession[]
+    ) => { rows: RecentSession[]; consumed: number }
   >(
     (list, limit = RECENT_SESSIONS_PAGE_SIZE) =>
-      // Subagent runs stay out of the default list; the toggle reveals them.
-      list
-        .filter((s) => showSubagentRuns || !s.parentSessionId)
-        .slice(0, limit)
-        .map(
+      // The limit counts top-level rows; each parent's subagent runs ride along
+      // (the render nests them), and `consumed` is the raw cache offset reached.
+      pageTopLevel(
+        list.map(
           ({
             id,
             title,
@@ -654,6 +635,7 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
             startedAt,
             lastActiveAt,
             parentSessionId,
+            endedAt,
           }) => {
             const folder =
               (Array.isArray(contextFolders) && contextFolders[0]) ||
@@ -672,10 +654,13 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
               lastActiveAt:
                 typeof lastActiveAt === "number" ? lastActiveAt : undefined,
               parentSessionId: parentSessionId ?? null,
+              endedAt,
             };
           },
         ),
-    [showSubagentRuns],
+        limit,
+      ),
+    [],
   );
 
   const applyFirstPage = useCallback(
@@ -687,11 +672,11 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
       }>,
     ): void => {
       setHasMore(list.length > RECENT_SESSIONS_PAGE_SIZE);
-      const next = normalizeRows(list);
+      const { rows: next, consumed } = normalizeRows(list);
       // This is the page the list OPENS with, so it defines the first paging
       // offset. Without this the offset stayed 0 and the first scroll
       // re-requested the page already on screen.
-      loadedCountRef.current = next.length;
+      loadedCountRef.current = consumed;
       // Skip the state update (and re-render) when nothing changed — the
       // common case for periodic refreshes.
       setSessions((prev) => (sameSessions(prev, next) ? prev : next));
@@ -707,15 +692,17 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
         contextFolder?: string | null;
       }>,
     ): void => {
+      // Count top-level rows only: the limit is in top-level rows, and counting
+      // nested agents would grow the window on every refresh.
       const loadedLimit = Math.max(
         RECENT_SESSIONS_PAGE_SIZE,
-        sessionsRef.current.length,
+        nestSubagents(sessionsRef.current).topLevel.length,
       );
       setHasMore(list.length > loadedLimit);
-      const next = normalizeRows(list, loadedLimit);
+      const { rows: next, consumed } = normalizeRows(list, loadedLimit);
       // Advance the paging offset SYNCHRONOUSLY, so a load already in flight
       // sees the new window rather than appending a stale one on top of it.
-      loadedCountRef.current = next.length;
+      loadedCountRef.current = consumed;
       setSessions((prev) => (sameSessions(prev, next) ? prev : next));
     },
     [normalizeRows],
@@ -730,7 +717,7 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
       }>,
     ): void => {
       setHasMore(list.length > RECENT_SESSIONS_PAGE_SIZE);
-      const page = normalizeRows(list);
+      const page = normalizeRows(list).rows;
       if (page.length === 0) return;
       // Advance the offset by the number of rows the SERVER returned, not by how
       // many were new to this list. A page can overlap what we already hold
@@ -1121,11 +1108,27 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
     }
     return result;
   }, [sessions, pinnedIds, pinnedMeta]);
-  const { projectGroups, chats } = useMemo(
+  // Subagent runs nest under their parent row (pinned parents included), so
+  // only top-level rows feed the Projects/Chats grouping.
+  const { topLevel, childrenByParent } = useMemo(
     () =>
-      groupSessionsByWorkspace(sessions.filter((s) => !pinnedIds.has(s.id))),
-    [sessions, pinnedIds, projectAliasesVersion],
+      nestSubagents(
+        sessions.filter((s) => !pinnedIds.has(s.id)),
+        pinnedIds,
+      ),
+    [sessions, pinnedIds],
   );
+  const { projectGroups, chats } = useMemo(
+    () => groupSessionsByWorkspace(topLevel),
+    [topLevel, projectAliasesVersion],
+  );
+  // Bulk actions on a section also take the agents nested under its rows, so
+  // deleting a project never strands its subagent runs as hidden orphans.
+  const withAgents = (ids: string[]): string[] =>
+    ids.flatMap((id) => [
+      id,
+      ...(childrenByParent.get(id) ?? []).map((c) => c.id),
+    ]);
   // Ordering of the Projects section (right-click the "Projects" heading to
   // change it). Persisted in localStorage, so it survives an app restart.
   const projectSort = useProjectSort();
@@ -1149,9 +1152,12 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
     !q ||
     s.title.toLowerCase().includes(q) ||
     (s.contextFolder ?? "").toLowerCase().includes(q);
+  // A parent stays in search results when one of its agents matches.
+  const rowMatches = (s: RecentSession): boolean =>
+    matchesQuery(s) || (childrenByParent.get(s.id) ?? []).some(matchesQuery);
   const filteredPinned = useMemo(
-    () => (q ? pinnedSessions.filter(matchesQuery) : pinnedSessions),
-    [pinnedSessions, q],
+    () => (q ? pinnedSessions.filter(rowMatches) : pinnedSessions),
+    [pinnedSessions, q, childrenByParent],
   );
   // While searching, matching sections force-open: the query already
   // whittled the lists to matches, so collapsing them would hide results.
@@ -1159,17 +1165,17 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
   const effectiveChatsOpen = q !== "" ? true : chatsOpen;
 
   const filteredChats = useMemo(
-    () => (q ? chats.filter(matchesQuery) : chats),
-    [chats, q],
+    () => (q ? chats.filter(rowMatches) : chats),
+    [chats, q, childrenByParent],
   );
   const filteredGroups = useMemo(
     () =>
       q
         ? sortedProjectGroups
-            .map((g) => ({ ...g, sessions: g.sessions.filter(matchesQuery) }))
+            .map((g) => ({ ...g, sessions: g.sessions.filter(rowMatches) }))
             .filter((g) => g.sessions.length > 0)
         : sortedProjectGroups,
-    [sortedProjectGroups, q],
+    [sortedProjectGroups, q, childrenByParent],
   );
   const noMatches = q && filteredChats.length === 0 && filteredPinned.length === 0 && filteredGroups.length === 0;
   // Auto-focus on open; clear the query when closed.
@@ -1492,21 +1498,29 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
     [onSessionDeleted, refresh],
   );
 
-  const handleToggleSelect = useCallback((id: string): void => {
-    setBulkDeleteError(null);
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+  // `linked` = the row's nested agents, which follow the parent's checkbox.
+  const handleToggleSelect = useCallback(
+    (id: string, linked: string[] = []): void => {
+      setBulkDeleteError(null);
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        const on = !next.has(id);
+        for (const x of [id, ...linked]) {
+          if (on) next.add(x);
+          else next.delete(x);
+        }
+        return next;
+      });
+    },
+    [],
+  );
 
   // Add one row to the selection, entering selection mode first. Used by the
   // row menu's "Select" item and by Ctrl/Cmd-click.
-  const addToSelection = useCallback((id: string): void => {
+  // Takes the row plus its nested agents (see withAgents).
+  const addToSelection = useCallback((ids: string[]): void => {
     setSelectMode(true);
-    setSelectedIds((prev) => (prev.has(id) ? prev : new Set(prev).add(id)));
+    setSelectedIds((prev) => new Set([...prev, ...ids]));
   }, []);
 
   const exitSelection = useCallback((): void => {
@@ -1598,13 +1612,62 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
     });
   };
 
+  const toggleAgentGroup = (id: string): void => {
+    setExpandedAgentGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  // A row plus its nested subagent runs. Collapsed groups still show running
+  // agents and the open one, so live work never hides behind the chip.
   const renderSessionButton = (
     s: RecentSession,
     project = false,
     visible = expanded,
     pinned = false,
   ): React.JSX.Element => {
-    const title = s.title || t("sessions.newConversation");
+    const agents = childrenByParent.get(s.id) ?? [];
+    const groupOpen = q !== "" || expandedAgentGroups.has(s.id);
+    const shown =
+      q !== ""
+        ? agents.filter(matchesQuery)
+        : groupOpen
+          ? agents
+          : agents.filter(
+              (a) => isRunningSubagent(a) || a.id === currentSessionId,
+            );
+    return (
+      <Fragment key={s.id}>
+        {renderRow(s, project, visible, pinned, agents, groupOpen)}
+        {shown.length > 0 && (
+          <div
+            className="sidebar-agent-group"
+            role="group"
+            aria-label={`Subagents of ${s.title || t("sessions.newConversation")}`}
+          >
+            {shown.map((a) => renderRow(a, project, visible, false, [], false, true))}
+          </div>
+        )}
+      </Fragment>
+    );
+  };
+
+  const renderRow = (
+    s: RecentSession,
+    project: boolean,
+    visible: boolean,
+    pinned: boolean,
+    agents: RecentSession[] = [],
+    groupOpen = false,
+    nested = false,
+  ): React.JSX.Element => {
+    const title = nested
+      ? subagentLabel(s.title || t("sessions.newConversation"))
+      : s.title || t("sessions.newConversation");
+    const running = nested && isRunningSubagent(s);
     const loading = resumingSessionId === s.id || loadingSessionIds.has(s.id);
     const active = !loading && currentSessionId === s.id;
     const editing = editingId === s.id;
@@ -1650,21 +1713,36 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
         role={selectMode ? "checkbox" : "button"}
         aria-checked={selectMode ? checked : undefined}
         tabIndex={visible ? 0 : -1}
+        aria-label={
+          nested && !selectMode
+            ? `${running ? "Running" : "Finished"} subagent: ${title}`
+            : undefined
+        }
         className={`sidebar-recent-session ${project ? "project-child" : ""} ${
+          nested ? "agent-row" : ""
+        } ${agents.length > 0 ? "has-agents" : ""} ${
           active ? "active" : ""
         } ${menuOpen ? "menu-open" : ""} ${
           q !== "" && matchesQuery(s) ? "search-match" : ""
         } ${checked ? "selected" : ""}`}
         onClick={(e) => {
-          if (selectMode) handleToggleSelect(s.id);
-          else if (e.ctrlKey || e.metaKey) addToSelection(s.id);
+          if (selectMode) handleToggleSelect(s.id, agents.map((a) => a.id));
+          else if (e.ctrlKey || e.metaKey) addToSelection(withAgents([s.id]));
           else onSelect(s.id);
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            if (selectMode) handleToggleSelect(s.id);
+            if (selectMode) handleToggleSelect(s.id, agents.map((a) => a.id));
             else onSelect(s.id);
+          } else if (
+            agents.length > 0 &&
+            (e.key === "ArrowRight" || e.key === "ArrowLeft") &&
+            groupOpen !== (e.key === "ArrowRight")
+          ) {
+            // Tree-style: Right opens the agent group, Left closes it.
+            e.preventDefault();
+            toggleAgentGroup(s.id);
           }
         }}
         onContextMenu={(e) => {
@@ -1691,6 +1769,11 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
           </>
         ) : pinned ? (
           <Pin className="sidebar-recent-session-dot" size={11} />
+        ) : nested ? (
+          <span
+            aria-hidden="true"
+            className={`sidebar-agent-dot ${running ? "is-running" : ""}`}
+          />
         ) : (
           <Circle
             className={`sidebar-recent-session-dot ${
@@ -1701,7 +1784,7 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
           />
         )}
         <span className="sidebar-recent-session-title">
-          {s.parentSessionId && (
+          {s.parentSessionId && !nested && (
             <Bot
               className="sidebar-recent-session-sub"
               size={10}
@@ -1710,6 +1793,27 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
           )}
           {title}
         </span>
+        {agents.length > 0 && (
+          <button
+            type="button"
+            className={`sidebar-agent-chip ${
+              agents.some(isRunningSubagent) ? "is-running" : ""
+            }`}
+            tabIndex={visible ? 0 : -1}
+            aria-expanded={groupOpen}
+            aria-label={`${agents.length} subagent${agents.length === 1 ? "" : "s"}`}
+            title={`${agents.length} subagent${agents.length === 1 ? "" : "s"}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleAgentGroup(s.id);
+            }}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
+            <Bot size={10} aria-hidden="true" />
+            {agents.length}
+            <ChevronRight className="sidebar-agent-chip-chevron" size={10} aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           className="sidebar-recent-session-options"
@@ -2238,7 +2342,9 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
                     : targetPath === "__pinned__"
                       ? pinnedSessions
                       : (projectGroups.find((g) => g.path === targetPath)?.sessions ?? []);
-                enterSelectionForProject(targetSessions.map((s) => s.id));
+                enterSelectionForProject(
+                  withAgents(targetSessions.map((s) => s.id)),
+                );
               }}
             >
               Select all in section
@@ -2263,11 +2369,16 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
                     : targetPath === "__pinned__"
                       ? "Pinned"
                       : (projectGroups.find((g) => g.path === targetPath)?.name ?? "Project");
-                requestDeleteAllInProject(name, targetSessions.map((s) => s.id));
+                requestDeleteAllInProject(
+                  name,
+                  withAgents(targetSessions.map((s) => s.id)),
+                );
               }}
             >
               Delete all ({
-                targetPathCount(projectMenu.path, chats, pinnedSessions, projectGroups)
+                withAgents(
+                  targetPathIds(projectMenu.path, chats, pinnedSessions, projectGroups),
+                ).length
               })
             </button>
           </div>,
@@ -2332,7 +2443,7 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
           }
           onPickNewFolder={() => void handlePickNewFolder(menuTarget.id)}
           onDelete={() => setPendingDeleteId(menuTarget.id)}
-          onSelect={() => addToSelection(menuTarget.id)}
+          onSelect={() => addToSelection(withAgents([menuTarget.id]))}
         />
       )}
       {pendingDeleteId &&

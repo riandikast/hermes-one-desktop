@@ -4511,10 +4511,103 @@ body:has(.shell-vibrant),
   vertical-align: -1px;
 }
 
-/* Subagent toggle button in the sidebar footer (next to Settings) */
-.sidebar-subagent-trigger.active {
-  color: var(--accent-text);
-  background: var(--accent-subtle);
+/* Subagent runs nested under their parent row (see subagentGroups.ts). */
+.sidebar-agent-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 5px;
+  border: none;
+  border-radius: 9px;
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: calc(10.5px * var(--font-scale));
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background var(--transition),
+    color var(--transition),
+    margin var(--transition);
+}
+
+.sidebar-agent-chip:hover,
+.sidebar-agent-chip:focus-visible {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.sidebar-agent-chip.is-running {
+  color: var(--accent-text, var(--accent));
+}
+
+.sidebar-agent-chip-chevron {
+  transition: transform var(--transition);
+}
+
+.sidebar-agent-chip[aria-expanded="true"] .sidebar-agent-chip-chevron {
+  transform: rotate(90deg);
+}
+
+/* The chip makes room for the hover-revealed … instead of the title doing it. */
+.sidebar-recent-session.has-agents:hover .sidebar-agent-chip,
+.sidebar-recent-session.has-agents:focus-within .sidebar-agent-chip,
+.sidebar-recent-session.has-agents.menu-open .sidebar-agent-chip {
+  margin-right: 24px;
+}
+
+.sidebar-recent-session.has-agents:hover .sidebar-recent-session-title,
+.sidebar-recent-session.has-agents:focus-within .sidebar-recent-session-title,
+.sidebar-recent-session.has-agents.menu-open .sidebar-recent-session-title {
+  padding-right: 0;
+}
+
+.sidebar-agent-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+/* Compact child rows: indented one step under the parent, smaller and muted. */
+.sidebar-recent-session.agent-row {
+  padding-left: 22px;
+  font-size: calc(12px * var(--font-scale));
+  color: var(--text-secondary);
+}
+
+.sidebar-recent-session.agent-row.project-child {
+  padding-left: 42px;
+}
+
+.sidebar-agent-dot {
+  flex-shrink: 0;
+  width: 5px;
+  height: 5px;
+  margin: 0 1px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  opacity: 0.6;
+}
+
+.sidebar-agent-dot.is-running {
+  background: var(--accent-text, var(--accent));
+  opacity: 1;
+  animation: sidebar-agent-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes sidebar-agent-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-agent-dot.is-running {
+    animation: none;
+  }
 }
 
 .sidebar-recent-disclosure-icon {
@@ -23371,11 +23464,6 @@ body:has(.shell-vibrant),
   height: 34px;
 }
 
-.sidebar-subagent-trigger {
-  width: 36px;
-  height: 34px;
-}
-
 .sidebar-collapsed .sidebar-footer-menu {
   width: 40px;
   align-items: center;
@@ -23404,19 +23492,6 @@ body:has(.shell-vibrant),
 }
 
 .sidebar-collapsed .sidebar-settings-trigger {
-  width: 40px;
-  height: 40px;
-}
-
-/* Collapsed sidebar stacks the action buttons vertically: the 40px-wide menu
-   cannot hold Settings + Subagent side by side, which previously pushed the
-   bot button out of the menu and clipped it. */
-.sidebar-collapsed .sidebar-footer-actions-row {
-  flex-direction: column;
-  gap: 2px;
-}
-
-.sidebar-collapsed .sidebar-subagent-trigger {
   width: 40px;
   height: 40px;
 }

@@ -10,6 +10,14 @@ Chat previews are arbitrary-length prose, so `.sidebar-bot-model-sub`/`.sidebar-
 
 `.sidebar-bots-rail` also needs `min-width: 0`: it is a grid item of `.sidebar-recent-sessions-wrap`, whose implicit `auto` column otherwise grows to the longest nowrap name or preview, so rows got cropped by the scroll area instead of ellipsizing. The model-id fallback uses `.sidebar-bot-model` with the same clamp, and names, previews and model ids carry a `title` tooltip with the full text. [[src/renderer/src/screens/Layout/botsRailTruncation.test.ts]] guards this.
 
+## Subagent groups
+
+Subagent runs nest under their parent session as a collapsed group instead of flooding the list as top-level rows; there is no show/hide toggle.
+
+[[src/renderer/src/screens/Layout/subagentGroups.ts#nestSubagents]] places each row with a `parentSessionId` under its top-most loaded ancestor (pinned parents count; orphans and parent cycles stay top-level with the `Bot` marker). The parent row gets a `.sidebar-agent-chip` (bot icon, count, chevron; `aria-expanded`, and Right/Left on the row open/close it). Expansion is session-only, so groups start collapsed. Child rows are compact `.agent-row`s: smaller indented text, the `Subagent:` title prefix stripped by `subagentLabel`, a status dot, and an `aria-label` of "Running/Finished subagent: …". The dot reads `endedAt` from the session cache (state.db `ended_at`; null = running); the agent records no failure state, so there is no "failed" dot. A collapsed group still shows running agents and the open one.
+
+Children sort by their own older activity, so [[src/renderer/src/screens/Layout/subagentGroups.ts#pageTopLevel]] pages by top-level rows and pulls each parent's agents along, returning the raw cache offset reached so the next page skips nothing. Refreshes count only top-level rows for the window, or it would grow each refresh. Search keeps a parent whose agent matches and shows only matching agents. In select mode, checking a parent (click, Ctrl/Cmd+click, menu Select) checks its agents too, and a section's select-all/Delete all include nested agents so they are never left as hidden orphans. [[src/renderer/src/screens/Layout/subagentGroups.test.ts]] covers the grouping and paging.
+
 ## Sessions and Bots list switcher
 
 The sidebar list can switch between Sessions and Bots without leaving the navigation area; both labels stay primary-text colored, and the selected tab uses the theme accent.
@@ -164,7 +172,7 @@ Administrative destinations sit beside the profile switcher so the conversation 
 
 [[src/renderer/src/screens/Layout/Layout.tsx#Layout]] keeps Providers, Gateway, and Memory out of the main sidebar list and renders them as icon-only footer actions immediately above [[src/renderer/src/screens/Layout/ProfileSwitcher.tsx#ProfileSwitcher]]. Each button exposes a styled hover/focus tooltip and accessible label, preserving discoverability while freeing vertical room for recent conversations. Settings is no longer a `View`: its footer gear button opens the global settings modal (below) instead of switching panes.
 
-When the sidebar is collapsed, those footer actions stay in a single centered icon rail anchored to the bottom of the 64px sidebar, with the compact profile switcher below them and no divider line above the footer. The Settings gear and the subagent (Bot) button stack vertically when collapsed (`.sidebar-collapsed .sidebar-footer-actions-row` becomes a column): the 40px rail cannot hold both 40px buttons side by side, and the row layout previously pushed the bot button out of the menu and clipped it.
+When the sidebar is collapsed, those footer actions stay in a single centered icon rail anchored to the bottom of the 64px sidebar, with the compact profile switcher below them and no divider line above the footer. The footer's former subagent toggle is gone: subagent runs now nest under their parent (see [[sidebar-navigation#Sidebar recent sessions#Subagent groups]]).
 
 ## Capabilities entry
 

@@ -1373,6 +1373,7 @@ const hermesAPI = {
       model: string;
       contextFolders: string[];
       parentSessionId?: string | null;
+      endedAt?: number | null;
     }>
   > => ipcRenderer.invoke("list-cached-sessions", limit, offset),
 
@@ -1386,6 +1387,7 @@ const hermesAPI = {
       model: string;
       contextFolders: string[];
       parentSessionId?: string | null;
+      endedAt?: number | null;
     }>
   > => ipcRenderer.invoke("sync-session-cache"),
 

@@ -47,6 +47,8 @@ export interface CachedSession {
   contextFolders: string[];
   /** Set by the agent for subagent runs / branches; null for normal chats. */
   parentSessionId?: string | null;
+  /** state.db `ended_at`; null while the run is live (sidebar shows subagents as running). */
+  endedAt?: number | null;
 }
 
 interface CacheData {
@@ -242,7 +244,7 @@ export function syncSessionCache(): CachedSession[] {
     const hasParent = hasParentSessionColumn(db);
     const rows = db
       .prepare(
-        `SELECT s.id, s.started_at, s.source, s.message_count, s.model, s.title${
+        `SELECT s.id, s.started_at, s.ended_at, s.source, s.message_count, s.model, s.title${
           hasParent ? ", s.parent_session_id" : ""
         }
          FROM sessions s
@@ -251,6 +253,7 @@ export function syncSessionCache(): CachedSession[] {
       .all() as Array<{
       id: string;
       started_at: number;
+      ended_at: number | null;
       source: string;
       message_count: number;
       model: string;
@@ -272,6 +275,7 @@ export function syncSessionCache(): CachedSession[] {
       const existing = existingById.get(row.id);
       if (existing) {
         existing.messageCount = row.message_count;
+        existing.endedAt = row.ended_at;
         if (row.model) existing.model = row.model;
         if (row.title) existing.title = row.title;
         if (row.parent_session_id) {
@@ -309,6 +313,7 @@ export function syncSessionCache(): CachedSession[] {
         messageCount: row.message_count,
         model: row.model || "",
         parentSessionId: row.parent_session_id,
+        endedAt: row.ended_at,
         // Filled in below by the single batched `attachContextFolders` pass
         // over the merged set, so we don't query the store once per new row.
         contextFolders: [],
