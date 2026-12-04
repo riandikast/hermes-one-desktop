@@ -26,6 +26,8 @@ export type { RemoteChatTransport, TransportProbe };
  * types and drift out of sync.
  */
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+const UPDATE_LOG_LIMIT = 20_000;
+
 export function useSettingsData(profile?: string) {
   const { t } = useI18n();
   const [hermesHome, setHermesHome] = useState("");
@@ -36,6 +38,7 @@ export function useSettingsData(profile?: string) {
   const [doctorRunning, setDoctorRunning] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [updateResult, setUpdateResult] = useState<string | null>(null);
+  const [updateLog, setUpdateLog] = useState("");
   const [updateResultType, setUpdateResultType] = useState<
     "success" | "error" | null
   >(null);
@@ -782,7 +785,13 @@ export function useSettingsData(profile?: string) {
   async function handleUpdateHermes(): Promise<void> {
     setUpdating(true);
     setUpdateResult(null);
-    const result = await window.hermesAPI.runHermesUpdate();
+    setUpdateLog("");
+    // Main streams the cumulative `hermes update` output; keep only the tail.
+    const cleanup = window.hermesAPI.onInstallProgress((p) => setUpdateLog(p.log.slice(-UPDATE_LOG_LIMIT)));
+    const result = await window.hermesAPI
+      .runHermesUpdate()
+      .catch((err: unknown) => ({ success: false, error: err instanceof Error ? err.message : String(err) }))
+      .finally(cleanup);
     setUpdating(false);
     if (result.success) {
       setUpdateResult(t("settings.updateSuccess"));
@@ -826,6 +835,7 @@ export function useSettingsData(profile?: string) {
     updating,
     updateResult,
     updateResultType,
+    updateLog,
     autoUpgradeEnabled,
     autoUpgradeSaved,
     dumpOutput,

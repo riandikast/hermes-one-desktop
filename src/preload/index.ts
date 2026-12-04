@@ -242,6 +242,8 @@ const hermesAPI = {
 
   // Hermes engine info
   checkBackendUpdate: () => ipcRenderer.invoke("check-backend-update"),
+  getBackendChangelog: (installed: string, latest: string): Promise<string> => ipcRenderer.invoke("backend-changelog", installed, latest),
+  getDesktopReleaseNotes: (): Promise<string> => ipcRenderer.invoke("desktop-release-notes"),
   getHermesVersion: (): Promise<string | null> =>
     ipcRenderer.invoke("get-hermes-version"),
   refreshHermesVersion: (): Promise<string | null> =>

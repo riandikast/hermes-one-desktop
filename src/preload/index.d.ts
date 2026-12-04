@@ -348,6 +348,8 @@ interface HermesAPI {
 
   // Hermes engine info
   checkBackendUpdate: () => Promise<import("../shared/backend-update").BackendUpdateStatus>;
+  getBackendChangelog: (installed: string, latest: string) => Promise<string>;
+  getDesktopReleaseNotes: () => Promise<string>;
   getHermesVersion: () => Promise<string | null>;
   refreshHermesVersion: () => Promise<string | null>;
   runHermesDoctor: () => Promise<string>;

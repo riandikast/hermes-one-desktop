@@ -16,6 +16,38 @@ Matching SHAs alone mean current. Behind means an update is available; ahead and
 
 Custom origins, detached checkouts and diverged history require manual review rather than silently updating a fork or switching branches. The check itself never fetches, installs or modifies backend files. No backend updater is invoked during regression tests.
 
+## Engine update progress
+
+Engine updates show live `hermes update` output so a long run never looks stuck, then a clear success or failure with the exit code.
+
+[[src/main/installer.ts#runHermesUpdate]] already streams stdout and stderr over the existing `install-progress` channel as a cumulative log. [[src/renderer/src/components/settings/useSettingsData.ts#useSettingsData]] subscribes only while the update runs, keeps the last 20 000 characters, and unsubscribes when it settles; thrown IPC errors become a failure result. [[src/renderer/src/components/settings/AboutPane.tsx]] renders that tail in an auto-scrolling terminal-style `role="log"` box.
+
+### Engine update streams its output
+
+The hook shows streamed output while updating, bounds it to the newest 20 000 characters, removes the listener, and surfaces the exit-code error on failure.
+
+### Engine update log is visible
+
+The About pane renders the streamed update output in an accessible log region while an update runs.
+
+## Update changelogs
+
+Both update cards offer a collapsible "What's new" rendered with `AgentMarkdown`, fetched from GitHub only when opened, with an offline fallback link.
+
+[[src/renderer/src/components/settings/UpdateChangelog.tsx]] (styled by its own `UpdateChangelog.css`: compact bulleted groups, muted mono SHAs, 300px scroll cap) loads notes lazily on first open and retries on reopen after a failure. The engine changelog is the non-merge commit log from the installed SHA to the official target SHA via [[src/main/changelog.ts#compareChangelog]], which validates both SHAs before building the URL. The desktop changelog comes from [[src/main/changelog.ts#desktopReleaseNotes]] on riandikast/hermes-one-desktop: release bodies are CI boilerplate naming each build's commit, so it diffs the fork between the installed and latest release commits; builds without a matching release show the latest release body.
+
+### Commit changelog formatting
+
+Compare responses become newest-first entries grouped into Features, Fixes, Performance and Other changes, with the scope as a bold label and a linked short SHA; merges are skipped, long lists are capped, malformed responses throw.
+
+### Desktop release notes from the fork
+
+Stable fork releases are picked by tag, the installed-to-latest commit range is compared on the fork, current installs say so, and HTTP failures propagate to the offline fallback.
+
+### Changelogs load on demand
+
+The About pane fetches neither changelog until its section is opened, passes the installed and target SHAs, and shows the fallback when GitHub is unreachable.
+
 ## Regression coverage
 
 [[src/main/backend-update.test.ts]] covers current, ahead, behind, detached, diverged, official metadata URLs, custom origins, non-Git installs and check failures.

@@ -21,6 +21,7 @@ import openaiLogo from "../../assets/logos/openai.svg";
 import { ConfigHealth } from "../../screens/Settings/ConfigHealth";
 import { useSettings } from "./SettingsDataContext";
 import DesktopReleasePicker from "./DesktopReleasePicker";
+import UpdateChangelog from "./UpdateChangelog";
 import SettingsHint from "./SettingsHint";
 
 /**
@@ -42,6 +43,7 @@ export default function AboutPane(): React.JSX.Element {
     updating,
     updateResult,
     updateResultType,
+    updateLog,
     autoUpgradeEnabled,
     autoUpgradeSaved,
     dumpOutput,
@@ -80,6 +82,11 @@ export default function AboutPane(): React.JSX.Element {
     return () => { backendRequest.current++; };
   }, [hermesHome, hermesVersion, updating, connMode, profile]);
   const engineHasUpdate = backendUpdate?.status === "available";
+  const updateLogRef = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    const el = updateLogRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [updateLog]);
   const loading = hermesVersion === null;
 
   return (
@@ -166,6 +173,13 @@ export default function AboutPane(): React.JSX.Element {
               {backendUpdate.detail}
             </div>
           )}
+          {engineHasUpdate && backendUpdate.installed && backendUpdate.latest && (
+            <UpdateChangelog
+              key={backendUpdate.latest}
+              sourceUrl={`${BACKEND_SOURCE_URL}/commits`}
+              load={() => window.hermesAPI.getBackendChangelog(backendUpdate.installed!, backendUpdate.latest!)}
+            />
+          )}
 
           <div className="settings-card-actions">
             {engineHasUpdate ? (
@@ -236,6 +250,11 @@ export default function AboutPane(): React.JSX.Element {
             </button>
           </div>
 
+          {(updating || updateLog) && (
+            <pre ref={updateLogRef} className="settings-hermes-doctor" role="log" aria-label="Engine update output">
+              {updateLog || "Starting update…"}
+            </pre>
+          )}
           {updateResult && (
             <div
               className={`settings-hermes-result ${updateResultType || "error"}`}
@@ -327,6 +346,11 @@ export default function AboutPane(): React.JSX.Element {
               </span>
             )}
           </div>
+
+          <UpdateChangelog
+            sourceUrl="https://github.com/riandikast/hermes-one-desktop/releases"
+            load={() => window.hermesAPI.getDesktopReleaseNotes()}
+          />
 
           <DesktopReleasePicker />
 

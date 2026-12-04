@@ -115,4 +115,27 @@ describe("useSettingsData remote OAuth", () => {
     expect(result.current.remoteOAuthSignedIn).toBe(false);
     expect(result.current.connStatus).toBe("settings.remoteOAuthCancelled");
   });
+
+  it("streams engine update output into a bounded log and reports the exit code", async () => {
+    // @lat: [[backend-update#Engine update progress#Engine update streams its output]]
+    let push: (p: { log: string }) => void = () => {};
+    const cleanup = vi.fn();
+    let finish: (r: { success: boolean; error?: string }) => void = () => {};
+    Object.assign(window.hermesAPI, {
+      onInstallProgress: vi.fn((cb: typeof push) => { push = cb; return cleanup; }),
+      runHermesUpdate: vi.fn(() => new Promise((resolve) => { finish = resolve; })),
+    });
+    const { result } = renderHook(() => useSettingsData());
+    let done!: Promise<void>;
+    act(() => { done = result.current.handleUpdateHermes(); });
+    expect(result.current.updating).toBe(true);
+    act(() => push({ log: "x".repeat(25_000) + "Pulling" }));
+    expect(result.current.updateLog).toHaveLength(20_000);
+    expect(result.current.updateLog.endsWith("Pulling")).toBe(true);
+    await act(async () => { finish({ success: false, error: "Update failed (exit code 2)." }); await done; });
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(result.current.updating).toBe(false);
+    expect(result.current.updateResult).toBe("Update failed (exit code 2).");
+    expect(result.current.updateResultType).toBe("error");
+  });
 });

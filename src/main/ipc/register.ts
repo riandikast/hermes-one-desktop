@@ -180,6 +180,7 @@ import {
 } from "../gpu-fallback";
 import type { GpuPreferenceMode } from "../../shared/gpu";
 import { checkBackendUpdate } from "../backend-update";
+import { compareChangelog, desktopReleaseNotes } from "../changelog";
 import {
   checkInstallStatus,
   HERMES_REPO,
@@ -999,6 +1000,10 @@ export function registerIpcHandlers(context: IpcContext): void {
     }
     return checkBackendUpdate(HERMES_REPO);
   });
+  // SHAs are validated in compareChangelog before they reach the URL.
+  ipcMain.handle("backend-changelog", (_event, installed: unknown, latest: unknown) =>
+    compareChangelog("NousResearch/hermes-agent", String(installed), String(latest)));
+  ipcMain.handle("desktop-release-notes", () => desktopReleaseNotes("riandikast/hermes-one-desktop", app.getVersion()));
   ipcMain.handle("get-hermes-version", async () => {
     const conn = getConnectionConfig();
     if (conn.mode === "remote") return remoteGetHermesVersion(conn);
