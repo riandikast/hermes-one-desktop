@@ -175,9 +175,10 @@ it("plays the newest non-file tool, yielding to a newer file tool", () => {
   expect(latestOtherTool([shell, { id: "u", role: "user", content: "next" }])).toBeNull();
 });
 
-it("keys the kept preview to the request that called tools", () => {
+it("keys the preview to the newest tool call so a closed pane reopens on the next one", () => {
   const prompt: ChatMessage = { id: "p1", role: "user", content: "go" };
   expect(toolRequestKey([prompt])).toBeNull();
-  expect(toolRequestKey([prompt, tool({ command: "ls" }, "terminal")])).toBe("p1");
+  expect(toolRequestKey([prompt, tool({ command: "ls" }, "terminal")])).toBe("t");
+  expect(toolRequestKey([prompt, tool({ command: "ls" }, "terminal"), { ...tool({ command: "pwd" }, "terminal"), callId: "t2" }])).toBe("t2");
   expect(toolRequestKey([prompt, tool({ command: "ls" }, "terminal"), { id: "p2", role: "user", content: "next" }])).toBeNull();
 });

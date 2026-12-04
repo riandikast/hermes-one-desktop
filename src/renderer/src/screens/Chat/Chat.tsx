@@ -2004,7 +2004,7 @@ function Chat({
   const visualizationVisible =
     visualization !== null && visualizationKey !== dismissedVisualization;
   const turnRunning = isLoading || dashboardTransport.activeSubagents.length > 0;
-  // The pane stays on the last request's tool calls after the turn, until closed.
+  // The pane stays on the last request's tool calls after the turn; closing it hides only until the next tool call.
   const toolRequest = useMemo(
     () => (toolCallsAnimation ? toolRequestKey(messages) : null),
     [toolCallsAnimation, messages],
