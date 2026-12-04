@@ -3,6 +3,7 @@ import { applyDashboardStreamEvent } from "./dashboardEventAdapter";
 import {
   filePreviewText,
   latestFileTool,
+  latestOtherTool,
   previewEditRange,
   FILE_PREVIEW_LIMIT,
 } from "./toolFilePreviewModel";
@@ -161,4 +162,14 @@ it("does not mutate source history while finding a candidate", () => {
   const original = JSON.stringify(messages);
   expect(latestFileTool(messages)?.operation).toBe("Write");
   expect(JSON.stringify(messages)).toBe(original);
+});
+
+it("plays the newest non-file tool, yielding to a newer file tool", () => {
+  const shell = tool({ command: "npm test" }, "terminal");
+  expect(latestOtherTool([shell])).toMatchObject({ name: "terminal", detail: "npm test", status: "running" });
+  expect(
+    latestOtherTool([{ ...shell, status: undefined }, { id: "r", kind: "tool_result", role: "agent", callId: "t", name: "terminal", content: "ok" }])?.status,
+  ).toBe("completed");
+  expect(latestOtherTool([shell, { ...tool({ path: "C:/a.ts" }, "read_file"), callId: "f" }])).toBeNull();
+  expect(latestOtherTool([shell, { id: "u", role: "user", content: "next" }])).toBeNull();
 });

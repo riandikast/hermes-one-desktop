@@ -10,8 +10,10 @@ import { languages } from "@codemirror/language-data";
 import {
   FILE_PREVIEW_LIMIT,
   filePreviewText,
+  latestOtherTool,
   previewFiles,
   type FileToolPreview,
+  type ToolActivity,
   previewEditRange,
 } from "./toolFilePreviewModel";
 import type { ChatMessage } from "./types";
@@ -294,6 +296,28 @@ function mascotMood(file: FileToolPreview): MascotMood {
   return file.operation === "Read" ? "read" : "write";
 }
 
+const READ_LIKE_TOOL = /search|read|view|fetch|list|get|find|grep|browse|vision|look/i;
+
+/** Stage for a non-file tool: the mascot acts it out beside the tool and its command. */
+function ToolStage({ tool, pet }: { tool: ToolActivity; pet: PetSheet | null }): React.JSX.Element {
+  const mood: MascotMood =
+    tool.status === "failed" ? "failed" : tool.status === "completed" ? "done" : READ_LIKE_TOOL.test(tool.name) ? "read" : "write";
+  const verb = tool.status === "failed" ? "Tool failed" : tool.status === "running" ? "Running" : "Ran";
+  return (
+    <>
+      <header className="tool-file-preview-stage" data-status={tool.status}>
+        <ToolMascot mood={mood} pet={pet} />
+        <div className="tool-file-preview-stage-text">
+          <span className="tool-file-preview-verb" role="status">{verb}</span>
+          <span className="tool-file-preview-file">{tool.name}</span>
+        </div>
+        {tool.status === "running" && <span className="tool-file-preview-progress" aria-hidden="true" />}
+      </header>
+      {tool.detail ? <pre className="tool-file-preview-command">{tool.detail}</pre> : null}
+    </>
+  );
+}
+
 const PreviewBody = memo(function PreviewBody({
   file,
   local,
@@ -390,6 +414,16 @@ const PreviewBody = memo(function PreviewBody({
   );
 });
 
+type PreviewEntry = {
+  key: string;
+  agent: string;
+  name: string;
+  title: string;
+  status: FileToolPreview["status"];
+  file?: FileToolPreview;
+  tool?: ToolActivity;
+};
+
 function PreviewTabs({
   messages,
   agents,
@@ -413,11 +447,19 @@ function PreviewTabs({
           agent.messages,
           agent.id === "main" ? baseDir : undefined,
         );
-        return files.map((file) => ({
+        const entries: PreviewEntry[] = files.map((file) => ({
           key: `${agent.id}\0${file.path}`,
           agent: agent.label,
+          name: file.path.split(/[\\/]/).at(-1) ?? file.path,
+          title: file.path,
+          status: file.status,
           file,
         }));
+        // The newest call is a shell/search/etc. tool: it plays as the latest tab.
+        const tool = latestOtherTool(agent.messages);
+        if (tool)
+          entries.push({ key: `${agent.id}\0\0tool`, agent: agent.label, name: tool.name, title: tool.detail || tool.name, status: tool.status, tool });
+        return entries;
       }),
     [messages, agents, baseDir],
   );
@@ -458,7 +500,7 @@ function PreviewTabs({
             key={entry.key}
             aria-selected={current?.key === entry.key}
             aria-controls={panelId}
-            title={`${entry.agent} · ${entry.file.path} · ${entry.file.status}`}
+            title={`${entry.agent} · ${entry.title} · ${entry.status}`}
             onKeyDown={(event) => {
               if (
                 !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
@@ -484,9 +526,9 @@ function PreviewTabs({
             }}
             onClick={() => setSelected(entry.key)}
           >
-            <span className="tool-file-preview-tab-dot" data-status={entry.file.status} aria-hidden="true" />
-            {entry.agent} · {entry.file.path.split(/[\\/]/).at(-1)}
-            <span className="sr-only"> · {entry.file.status}</span>
+            <span className="tool-file-preview-tab-dot" data-status={entry.status} aria-hidden="true" />
+            {entry.agent} · {entry.name}
+            <span className="sr-only"> · {entry.status}</span>
           </button>
         ))}
         {agents
@@ -517,11 +559,13 @@ function PreviewTabs({
         className="tool-file-preview-panel"
         aria-label={
           current
-            ? `${current.agent} · ${current.file.path}`
+            ? `${current.agent} · ${current.title}`
             : "Waiting for files"
         }
       >
-        {current ? (
+        {current?.tool ? (
+          <ToolStage key={current.tool.id} tool={current.tool} pet={pet} />
+        ) : current?.file ? (
           <PreviewBody
             key={current.key}
             file={current.file}

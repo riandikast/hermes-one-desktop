@@ -481,3 +481,16 @@ describe("tab strip auto-scroll", () => {
   });
 });
 
+
+it("animates non-file tool calls with the mascot and their command", () => {
+  const shell: ChatMessage[] = [
+    { id: "u", role: "user", content: "run tests" },
+    { id: "s", kind: "tool_call", role: "agent", callId: "s", name: "terminal", status: "running", args: JSON.stringify({ command: "npm test" }) },
+  ];
+  const view = render(<ToolFilePreview {...props} messages={shell} />);
+  expect(screen.getByRole("status").textContent).toBe("Running");
+  expect(screen.getByRole("tab", { name: /terminal/ }).getAttribute("aria-selected")).toBe("true");
+  expect(view.container.querySelector(".tool-file-preview-command")?.textContent).toBe("npm test");
+  expect(view.container.querySelector(".tool-mascot")).not.toBeNull();
+  expect(view.container.querySelector(".cm-editor")).toBeNull();
+});

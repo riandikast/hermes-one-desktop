@@ -13,6 +13,57 @@ export interface FileToolPreview {
   args: Record<string, unknown>;
 }
 
+function fileOperation(toolName: string): FileToolPreview["operation"] | null {
+  const name = toolName.toLowerCase().split("__").at(-1) ?? "";
+  if (/^(?:read_file|readfile)$/.test(name)) return "Read";
+  if (/^(?:write_file|writefile)$/.test(name)) return "Write";
+  if (/^(?:patch|patch_file|apply_patch|edit_file)$/.test(name)) return "Patch";
+  return null;
+}
+
+/** A non-file tool call (terminal, search, browser...) for the preview stage. */
+export interface ToolActivity {
+  id: string;
+  name: string;
+  /** The command/query/url the tool acts on, or its start label. */
+  detail: string;
+  status: "running" | "completed" | "failed";
+}
+
+const DETAIL_KEYS = ["command", "cmd", "query", "url", "path", "code", "prompt", "question"];
+
+/**
+ * The request's newest tool call when it is NOT a file tool; null when the
+ * newest is a file tool (its file tab already plays) or nothing ran yet.
+ */
+export function latestOtherTool(messages: readonly ChatMessage[]): ToolActivity | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const row = messages[i];
+    if (isBubbleMessage(row) && row.role === "user" && !isAutoInjectedPrompt(row.content)) return null;
+    if (row.kind !== "tool_call") continue;
+    if (fileOperation(row.name)) return null;
+    let detail = row.args;
+    try {
+      const value: unknown = JSON.parse(row.args);
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        const args = value as Record<string, unknown>;
+        const key = DETAIL_KEYS.find((k) => typeof args[k] === "string" && args[k]);
+        detail = key ? (args[key] as string) : "";
+      }
+    } catch {
+      /* human-readable start label */
+    }
+    const done = messages.some((m, j) => j > i && m.kind === "tool_result" && m.callId === row.callId);
+    return {
+      id: row.callId,
+      name: row.name.split("__").at(-1) ?? row.name,
+      detail: detail.slice(0, 2000),
+      status: row.status ?? (done ? "completed" : "running"),
+    };
+  }
+  return null;
+}
+
 /** Only explicit file tools qualify; shell output is not file content. */
 export function latestFileTool(
   messages: readonly ChatMessage[],
@@ -27,14 +78,7 @@ export function latestFileTool(
     )
       break;
     if (row.kind !== "tool_call") continue;
-    const name = row.name.toLowerCase().split("__").at(-1) ?? "";
-    const operation = /^(?:read_file|readfile)$/.test(name)
-      ? "Read"
-      : /^(?:write_file|writefile)$/.test(name)
-        ? "Write"
-        : /^(?:patch|patch_file|apply_patch|edit_file)$/.test(name)
-          ? "Patch"
-          : null;
+    const operation = fileOperation(row.name);
     if (!operation) continue;
     const raw = row.filePreviewArgs ?? row.args;
     if (raw.length > FILE_PREVIEW_LIMIT * 4) return null;

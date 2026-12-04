@@ -26063,6 +26063,7 @@ body:has(.shell-vibrant),
 .tool-file-preview-stage[data-status="failed"] .tool-file-preview-verb { color: var(--error); }
 .tool-file-preview-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(13px * var(--font-scale)); }
 .tool-file-preview-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--text-secondary); font-size: calc(11px * var(--font-scale)); }
+.tool-file-preview-command { flex: 1; min-height: 0; margin: 0; padding: 10px 12px; overflow: auto; white-space: pre-wrap; word-break: break-word; color: var(--text-primary); font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(12px * var(--font-scale)); border-top: 1px solid var(--border); }
 .tool-file-preview-progress {
   position: absolute;
   left: 0;
