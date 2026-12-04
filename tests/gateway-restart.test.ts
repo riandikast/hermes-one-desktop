@@ -78,8 +78,15 @@ vi.mock("../src/main/models", () => ({
   readModels: () => [],
 }));
 
+// HERMES_PYTHON is node here, which can't run the Windows Python shim: launch directly.
 vi.mock("../src/main/process-options", () => ({
   HIDDEN_SUBPROCESS_OPTIONS: {},
+  hiddenDaemonLaunch: (python: string, args: string[]) => ({
+    command: python,
+    args,
+    detached: true,
+    windowsHide: true,
+  }),
 }));
 
 vi.mock("http", () => {

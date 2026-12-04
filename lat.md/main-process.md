@@ -58,6 +58,12 @@ An in-band gateway restart (Telegram `/restart`, `hermes gateway restart`) drain
 
 While the api server is down, [[src/main/hermes.ts#startHealthPolling]] respawns the gateway when gateway_state.json says `restart_requested`. [[src/main/gateway-supervisor.ts#shouldAutoRestartGateway]] holds the guards: a 30 s cooldown, never while the api answers, a restart is in flight, the pidfile PID lives, or no restart was requested — an intentional stop or a crash stays down. [[src/main/gateway-supervisor.test.ts]] covers the decision and state parsing.
 
+### Gateway launches keep descendants windowless
+
+On Windows the gateway is started without `detached`, under a hidden console, so the uv/python/MCP processes it starts never open visible console windows.
+
+`detached` adds `DETACHED_PROCESS`, which voids `CREATE_NO_WINDOW`; every console child of a console-less gateway then got its own window after each settings save that restarts it. [[src/main/process-options.ts#hiddenDaemonLaunch]] instead runs the gateway through a tiny Python shim that waits on it and returns its exit code; libuv's job allows silent breakaway, so the gateway still outlives the app, and `stopGateway` still kills it via the pidfile. POSIX keeps `detached`. [[tests/process-options.test.ts]] covers both shapes and the shim's exit code.
+
 ## IPC Registry
 
 Renderer IPC handlers are isolated from app bootstrap so the registry can be split by domain.

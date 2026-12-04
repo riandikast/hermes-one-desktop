@@ -57,7 +57,7 @@ import {
 import { getSecret } from "./secrets";
 import { readModels } from "./models";
 import { providerListSafe } from "./secrets";
-import { HIDDEN_SUBPROCESS_OPTIONS } from "./process-options";
+import { HIDDEN_SUBPROCESS_OPTIONS, hiddenDaemonLaunch } from "./process-options";
 import { type Attachment, escapeXmlAttr } from "../shared/attachments";
 import { type SessionModelOverride } from "../shared/model-override";
 import { OFFICIAL_DEFAULT_PROVIDERS } from "../shared/official-providers";
@@ -3443,12 +3443,13 @@ export function startGatewayDetailed(profile?: string): GatewayStartResult {
   const cliArgs = gatewayCliCommandArgs(profile, ["gateway"]);
   let proc: ChildProcess;
   try {
-    proc = spawn(HERMES_PYTHON, hermesCliArgs(cliArgs), {
+    const launch = hiddenDaemonLaunch(HERMES_PYTHON, hermesCliArgs(cliArgs));
+    proc = spawn(launch.command, launch.args, {
       cwd: HERMES_REPO,
       env: gatewayEnv,
       stdio: ["ignore", "ignore", stderrFd >= 0 ? stderrFd : "ignore"],
-      detached: true,
-      ...HIDDEN_SUBPROCESS_OPTIONS,
+      detached: launch.detached,
+      windowsHide: launch.windowsHide,
     });
   } catch (err) {
     if (stderrFd >= 0) {
@@ -3946,17 +3947,17 @@ async function restartGatewayViaCliOnce(
       let stderrFd = -1;
       try {
         stderrFd = openSync(logPath, "a");
-        proc = spawn(
+        const launch = hiddenDaemonLaunch(
           HERMES_PYTHON,
           hermesCliArgs(gatewayCliCommandArgs(profile, ["gateway", "restart"])),
-          {
-            cwd: HERMES_REPO,
-            env: buildGatewayEnv(profile),
-            stdio: ["ignore", "ignore", stderrFd >= 0 ? stderrFd : "ignore"],
-            detached: true,
-            ...HIDDEN_SUBPROCESS_OPTIONS,
-          },
         );
+        proc = spawn(launch.command, launch.args, {
+          cwd: HERMES_REPO,
+          env: buildGatewayEnv(profile),
+          stdio: ["ignore", "ignore", stderrFd >= 0 ? stderrFd : "ignore"],
+          detached: launch.detached,
+          windowsHide: launch.windowsHide,
+        });
         proc.unref();
       } catch (err) {
         console.error(

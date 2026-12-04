@@ -275,6 +275,12 @@ vi.mock("../src/main/models", () => ({
 
 vi.mock("../src/main/process-options", () => ({
   HIDDEN_SUBPROCESS_OPTIONS: {},
+  hiddenDaemonLaunch: (python: string, args: string[]) => ({
+    command: python,
+    args,
+    detached: true,
+    windowsHide: true,
+  }),
 }));
 
 import {
