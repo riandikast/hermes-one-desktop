@@ -751,9 +751,11 @@ function Chat({
    * mount is deferred until first use and then kept.
    */
   const [onFinishEverOpened, setOnFinishEverOpened] = useState(false);
+  // Arming also mounts it (hidden): the runner attaches its ptys through the
+  // dock ref, so a never-opened dock would drop every On-Finish run's tab/output.
   useEffect(() => {
-    if (onFinishDockOpen) setOnFinishEverOpened(true);
-  }, [onFinishDockOpen]);
+    if (onFinishDockOpen || onFinishArmed) setOnFinishEverOpened(true);
+  }, [onFinishDockOpen, onFinishArmed]);
 
   // Re-fit when the dialog opens. xterm measures ~zero while hidden, so
   // without this the first output after reopening wraps at the wrong column

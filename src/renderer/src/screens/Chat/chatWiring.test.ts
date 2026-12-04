@@ -137,7 +137,7 @@ describe("Chat.tsx wiring: no silent placeholder handlers", () => {
     expect(gitIndex).toBeGreaterThan(terminalIndex);
     expect(chatSource).not.toContain('key: "terminal"');
     expect(chatSource).toMatch(
-      /e\.key\.toLowerCase\(\) === "t"[\s\S]*?setOnFinishDockOpen\(\(open\) => !open\)/,
+      /matchesShortcut\(e, "toggleTerminal"\)[\s\S]*?setOnFinishDockOpen\(\(open\) => !open\)/,
     );
     expect(chatSource).toMatch(
       /<FloatingDialog\s+open=\{onFinishDockOpen\}[\s\S]*?title="Terminal"\s+keepMounted/,

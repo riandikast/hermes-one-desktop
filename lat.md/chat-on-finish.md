@@ -14,6 +14,12 @@ Hidden tabs remain mounted but do not poll child snapshots; automatic execution 
 
 [[src/renderer/src/screens/Chat/useOnFinishRunner.ts#useOnFinishRunner]] preserves ordered, non-overlapping launches and skips deleted commands. Automatic runs recheck validity before each launch; manual callers retain immediate execution. Already launched terminal commands are never killed.
 
+## Closed terminal dock
+
+On-Finish runs whether or not the floating terminal is open. Arming the queue mounts the dock hidden, so each run's pty attaches as a tab and its output is there when the user opens it.
+
+The dock used to mount only on first open; until then the runner's `attachSession` hit a null ref, so the pty ran with no listener and its output and tab were lost. [[src/renderer/src/screens/Chat/onFinishClosedDock.test.tsx]] runs the queue into a closed dock and checks the tab exists and that opening does not spawn an extra shell.
+
 ## Existing terminal input
 
 On-Finish sends an explicitly selected Ctrl+A–Z, Enter, Tab, Escape or Backspace, or literal text with optional Enter, to an existing terminal. Actions share the ordered queue and settled-completion safeguards.
