@@ -118,7 +118,6 @@ import { buildChatTranscript } from "./transcriptUtils";
 
 import { ConfigHealthBanner } from "../../components/ConfigHealthBanner";
 
-import FollowUsModal from "../../components/FollowUsModal";
 
 import type { Attachment } from "../../../../shared/attachments";
 
@@ -3230,10 +3229,6 @@ function Chat({
           setFolderPickerOpen(false);
         }}
       />
-
-      {/* Show follow-us modal only after setup is complete */}
-
-      {active && connectionModeLoaded && readiness.ok && <FollowUsModal />}
 
       {fileChangeHistoryOpen && (
         <FileChangeHistoryDialog
