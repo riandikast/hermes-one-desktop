@@ -18,6 +18,7 @@ import {
 import { LOCAL_PRESETS, PROVIDERS } from "../constants";
 import { useI18n } from "./useI18n";
 import { useDiscoveredModels } from "../hooks/useDiscoveredModels";
+import type { CustomProviderRecord } from "../../../shared/custom-providers";
 
 function localPresetForProvider(value: string): {
   id: string;
@@ -50,6 +51,13 @@ function AuxiliaryTasksSection({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Saved OpenAI-compatible providers; picking one fills provider=custom + its base URL
+  // (the agent takes the key from the providers entry with that URL).
+  const [customProviders, setCustomProviders] = useState<CustomProviderRecord[]>([]);
+  const savedProviderFor = (provider: string, baseUrl: string): CustomProviderRecord | undefined =>
+    provider === "custom" && baseUrl
+      ? customProviders.find((p) => p.baseUrl.replace(/\/+$/, "") === baseUrl.replace(/\/+$/, ""))
+      : undefined;
   const modalRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!showAuxModal) return;
@@ -75,6 +83,7 @@ function AuxiliaryTasksSection({
     setError(false);
     try {
       setAuxConfig(await window.hermesAPI.getAuxiliaryConfig());
+      setCustomProviders(await window.hermesAPI.listCustomProviders().catch(() => []));
     } catch {
       setError(true);
     } finally {
@@ -155,6 +164,11 @@ function AuxiliaryTasksSection({
     curator: {
       name: "constants.auxiliaryCurator",
       hint: "constants.auxiliaryCuratorHint",
+      icon: CuratorIcon,
+    },
+    background_review: {
+      name: "constants.auxiliaryBackgroundReview",
+      hint: "constants.auxiliaryBackgroundReviewHint",
       icon: CuratorIcon,
     },
   };
@@ -254,7 +268,8 @@ function AuxiliaryTasksSection({
                 <span className="aux-task-provider">
                   {task.provider === "auto"
                     ? t("common.defaultModel")
-                    : t(PROVIDERS.labels[task.provider] || task.provider)}
+                    : savedProviderFor(task.provider, task.baseUrl)?.name ||
+                      t(PROVIDERS.labels[task.provider] || task.provider)}
                 </span>
                 {task.provider !== "auto" && task.model && (
                   <span className="aux-task-model">{task.model}</span>
@@ -329,8 +344,17 @@ function AuxiliaryTasksSection({
                 <select
                   id="aux-provider"
                   className="input"
-                  value={auxFormProvider}
+                  value={(() => {
+                    const saved = savedProviderFor(auxFormProvider, auxFormBaseUrl);
+                    return saved ? `saved:${saved.id}` : auxFormProvider;
+                  })()}
                   onChange={(e) => {
+                    const saved = customProviders.find((p) => `saved:${p.id}` === e.target.value);
+                    if (saved) {
+                      setAuxFormProvider("custom");
+                      setAuxFormBaseUrl(saved.baseUrl);
+                      return;
+                    }
                     const nextProvider = e.target.value;
                     setAuxFormProvider(nextProvider);
                     const localPreset = localPresetForProvider(nextProvider);
@@ -342,6 +366,11 @@ function AuxiliaryTasksSection({
                   }}
                 >
                   <option value="auto">{t("constants.auxiliaryAuto")}</option>
+                  {customProviders.map((p) => (
+                    <option key={p.id} value={`saved:${p.id}`}>
+                      {p.name}
+                    </option>
+                  ))}
                   {PROVIDERS.options.map((p) => (
                     <option key={p.value} value={p.value}>
                       {t(p.label)}

@@ -233,6 +233,26 @@ describe("setAuxiliaryTask", () => {
     });
   });
 
+  it("routes the after-turn background review off the main model", async () => {
+    const { setAuxiliaryTask, getAuxiliaryConfig } =
+      await importAuxConfigWithHome(TEST_DIR);
+
+    setAuxiliaryTask("background_review", {
+      provider: "custom",
+      model: "cheap-model",
+      baseUrl: "http://localhost:20128/v1",
+    });
+
+    expect(
+      getAuxiliaryConfig().find((c) => c.task === "background_review"),
+    ).toEqual({
+      task: "background_review",
+      provider: "custom",
+      model: "cheap-model",
+      baseUrl: "http://localhost:20128/v1",
+    });
+  });
+
   it("creates config.yaml when missing", async () => {
     const configFile = join(TEST_DIR, "config.yaml");
     expect(existsSync(configFile)).toBe(false);

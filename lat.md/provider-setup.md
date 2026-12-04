@@ -80,7 +80,15 @@ Auxiliary Tasks uses compact task rows with readable routing summaries and separ
 
 Default routes explicitly show Default Model; overrides show provider and model IDs. The editor preserves auto, native and local/custom routing, editable model IDs, discovery refresh, a native discovered-model selector, custom base URLs, save and reset. Controls use primary foreground/background tokens, visible focus, associated labels, Escape dismissal, focus containment and focus restoration. Loading, empty and retryable error states are explicit. Save/reset errors retain the editor and show feedback. Tests exercise discovered and manual selections, exact save payloads, Escape and reset.
 
+The slot list is [[src/main/auxiliary-config.ts#AUX_TASK_SLOTS]]. It includes `background_review`, the after-turn memory/skill review, which otherwise re-reads the whole conversation on the main model after every turn (a large share of Claude subscription usage on long sessions). Routing it elsewhere makes the agent replay only a compact tail.
+
 Design direction: existing compact Knowledge/Commands settings language, shadcn-like neutral surfaces, ENERGY 1 / RHYTHM 1 / MOTION 1. Borders separate task rows; filled route summaries distinguish saved choices; app typography and accent focus preserve identity without decorative assets.
+
+### Saved custom providers are pickable
+
+The provider dropdown lists the profile's saved OpenAI-compatible providers by name; picking one writes `provider: custom` plus that provider's base URL, and rows show its name.
+
+The agent takes the API key from the `providers:` entry with the same base URL, so no key or URL is typed by hand.
 
 ## Active model is picked from configured providers
 

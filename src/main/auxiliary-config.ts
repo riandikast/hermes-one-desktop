@@ -21,6 +21,7 @@ export const AUX_TASK_SLOTS = [
   "kanban_decomposer",
   "profile_describer",
   "curator",
+  "background_review",
 ] as const;
 
 export type AuxTaskSlot = (typeof AUX_TASK_SLOTS)[number];

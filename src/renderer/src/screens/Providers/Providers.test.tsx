@@ -287,6 +287,45 @@ it("saves auxiliary overrides, restores focus, closes with Escape and resets", a
   );
 });
 
+// @lat: [[provider-setup#Provider setup#Auxiliary routing editor#Saved custom providers are pickable]]
+it("lists saved OpenAI-compatible providers and fills their base URL", async () => {
+  vi.mocked(window.hermesAPI.listCustomProviders).mockResolvedValue([
+    { id: "p9", name: "9R", baseUrl: "http://localhost:20128/v1", createdAt: 1 },
+  ]);
+  render(<Providers visible />);
+  fireEvent.click(
+    screen.getByRole("tab", { name: "constants.auxiliaryTitle" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "common.edit constants.auxiliaryVision",
+    }),
+  );
+  const dialog = screen.getByRole("dialog");
+  const provider = within(dialog).getByLabelText(
+    "constants.auxiliaryProviderLabel",
+  );
+  fireEvent.change(provider, { target: { value: "saved:p9" } });
+  expect(provider).toHaveValue("saved:p9");
+  expect(
+    within(dialog).getByLabelText("constants.auxiliaryBaseUrlLabel"),
+  ).toHaveValue("http://localhost:20128/v1");
+  fireEvent.change(
+    within(dialog).getByLabelText("constants.auxiliaryModelLabel", {
+      selector: "input",
+    }),
+    { target: { value: "cheap-model" } },
+  );
+  fireEvent.click(within(dialog).getByText("common.save"));
+  await waitFor(() =>
+    expect(window.hermesAPI.setAuxiliaryTask).toHaveBeenCalledWith("vision", {
+      provider: "custom",
+      model: "cheap-model",
+      baseUrl: "http://localhost:20128/v1",
+    }),
+  );
+});
+
 // @lat: [[provider-setup#Provider setup#Search the default model list]]
 it("filters by name, model ID and provider, excludes credentials, restores the selection on clear", async () => {
   render(React.createElement(Providers));

@@ -163,6 +163,8 @@ export default {
   auxiliaryProfileDescriberHint: "auto profile descriptions",
   auxiliaryCurator: "Curator",
   auxiliaryCuratorHint: "skill-usage review pass",
+  auxiliaryBackgroundReview: "Background Review",
+  auxiliaryBackgroundReviewHint: "after-turn memory and skill review",
   auxiliaryAuto: "auto",
   auxiliaryProviderLabel: "Provider",
   auxiliaryModelLabel: "Model",
