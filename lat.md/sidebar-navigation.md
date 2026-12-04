@@ -8,6 +8,8 @@ Each bot (and group chat) row is two lines: a name with its status pill, then a 
 
 Chat previews are arbitrary-length prose, so `.sidebar-bot-model-sub`/`.sidebar-bot-last-msg` clamp them to one line with `text-overflow: ellipsis`, and the row carries `min-width: 0` + `overflow: hidden`. Without that the preview wrapped, grew the row and pushed the rail's other entries out of view. Group chats use the same clamp for their `@member` list, and the rail header reads `Bots` (a stray `Bots1` literal was removed).
 
+`.sidebar-bots-rail` also needs `min-width: 0`: it is a grid item of `.sidebar-recent-sessions-wrap`, whose implicit `auto` column otherwise grows to the longest nowrap name or preview, so rows got cropped by the scroll area instead of ellipsizing. The model-id fallback uses `.sidebar-bot-model` with the same clamp, and names, previews and model ids carry a `title` tooltip with the full text. [[src/renderer/src/screens/Layout/botsRailTruncation.test.ts]] guards this.
+
 ## Sessions and Bots list switcher
 
 The sidebar list can switch between Sessions and Bots without leaving the navigation area; both labels stay primary-text colored, and the selected tab uses the theme accent.

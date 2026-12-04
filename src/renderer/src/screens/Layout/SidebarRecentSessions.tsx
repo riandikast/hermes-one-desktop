@@ -1828,13 +1828,16 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
                       </div>
                       <div className="sidebar-bot-info">
                         <div className="sidebar-bot-name-row">
-                          <span className="sidebar-bot-name">{g.name}</span>
+                          <span className="sidebar-bot-name" title={g.name}>{g.name}</span>
                           <span className="sidebar-group-count">
                             {g.memberIds.length} bots
                           </span>
                         </div>
                         <div className="sidebar-bot-model-sub">
-                          <span className="sidebar-bot-last-msg">
+                          <span
+                            className="sidebar-bot-last-msg"
+                            title={g.memberIds.map((m) => `@${m}`).join(" ")}
+                          >
                             {g.memberIds.map((m) => `@${m}`).join(" ")}
                           </span>
                         </div>
@@ -1875,16 +1878,16 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
                   </div>
                   <div className="sidebar-bot-info">
                     <div className="sidebar-bot-name-row">
-                      <span className="sidebar-bot-name">{p.name}</span>
+                      <span className="sidebar-bot-name" title={p.name}>{p.name}</span>
                       {isCurrentActive && (
                         <span className="sidebar-bot-active-pill">Active</span>
                       )}
                     </div>
                     <div className="sidebar-bot-model-sub">
                       {p.lastMessage ? (
-                        <span className="sidebar-bot-last-msg">{p.lastMessage}</span>
+                        <span className="sidebar-bot-last-msg" title={p.lastMessage}>{p.lastMessage}</span>
                       ) : (
-                        <span>{p.model ? p.model.split("/").pop() : "No model"}</span>
+                        <span className="sidebar-bot-model" title={p.model || undefined}>{p.model ? p.model.split("/").pop() : "No model"}</span>
                       )}
                     </div>
                   </div>

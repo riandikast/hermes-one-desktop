@@ -3403,6 +3403,10 @@ body:has(.shell-vibrant),
 .sidebar-bots-rail {
   display: flex;
   flex-direction: column;
+  /* Grid item of .sidebar-recent-sessions-wrap: without this its min-width:auto
+     grows the track to the longest nowrap preview, so rows crop instead of
+     ellipsizing. */
+  min-width: 0;
   padding: 0 8px 16px;
   gap: 4px;
 }
@@ -3745,7 +3749,8 @@ body:has(.shell-vibrant),
   color: var(--success, #10b981);
 }
 
-.sidebar-bot-last-msg {
+.sidebar-bot-last-msg,
+.sidebar-bot-model {
   flex: 1 1 auto;
   min-width: 0;
   color: var(--text-muted);
