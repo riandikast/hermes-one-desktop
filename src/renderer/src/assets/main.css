@@ -26064,6 +26064,8 @@ body:has(.shell-vibrant),
 .tool-file-preview-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(13px * var(--font-scale)); }
 .tool-file-preview-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: var(--text-secondary); font-size: calc(11px * var(--font-scale)); }
 .tool-file-preview-command { flex: 1; min-height: 0; margin: 0; padding: 10px 12px; overflow: auto; white-space: pre-wrap; word-break: break-word; color: var(--text-primary); font-family: var(--font-mono, ui-monospace, monospace); font-size: calc(12px * var(--font-scale)); border-top: 1px solid var(--border); }
+.tool-file-preview-tabs .tool-file-preview-close { margin-left: auto; position: sticky; right: 0; padding: 6px; background: var(--bg-primary); color: var(--text-secondary); }
+.tool-file-preview-tabs .tool-file-preview-close:hover { background: var(--bg-hover); color: var(--text-primary); }
 .tool-file-preview-progress {
   position: absolute;
   left: 0;

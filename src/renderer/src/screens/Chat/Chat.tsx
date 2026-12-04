@@ -51,6 +51,7 @@ import type { MessageListModel } from "./MessageList";
 
 import { FileChangesDialog } from "./FileChangesDialog";
 import { ToolFilePreview } from "./ToolFilePreview";
+import { toolRequestKey } from "./toolFilePreviewModel";
 import { VisualizationPreview } from "./ChatVisualizationPreview";
 import { extractInlineVisualization, chooseSidePreview } from "./visualizationPreview";
 import { useFilePreviewAgents } from "./useFilePreviewAgents";
@@ -613,6 +614,7 @@ function Chat({
   const [dismissedVisualization, setDismissedVisualization] = useState<
     string | null
   >(null);
+  const [dismissedFilesPreview, setDismissedFilesPreview] = useState<string | null>(null);
   // In-chat search (floating find bar next to the display controls).
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
   // Message the search wants brought into the rendered window.
@@ -2001,12 +2003,20 @@ function Chat({
     : null;
   const visualizationVisible =
     visualization !== null && visualizationKey !== dismissedVisualization;
+  const turnRunning = isLoading || dashboardTransport.activeSubagents.length > 0;
+  // The pane stays on the last request's tool calls after the turn, until closed.
+  const toolRequest = useMemo(
+    () => (toolCallsAnimation ? toolRequestKey(messages) : null),
+    [toolCallsAnimation, messages],
+  );
   const filesPreviewVisible =
     toolCallsAnimation &&
     active &&
-    (isLoading || dashboardTransport.activeSubagents.length > 0);
+    (turnRunning || toolRequest !== null) &&
+    (toolRequest === null || toolRequest !== dismissedFilesPreview);
   const sidePreview = chooseSidePreview(
-    sidePreviewChoice,
+    // After the turn a finished visualization still wins the default.
+    sidePreviewChoice ?? (turnRunning ? null : "visualization"),
     filesPreviewVisible,
     visualizationVisible,
   );
@@ -2943,7 +2953,8 @@ function Chat({
             messages={messages}
             agents={previewAgents}
             enabled={toolCallsAnimation}
-            running={isLoading || dashboardTransport.activeSubagents.length > 0}
+            running={filesPreviewVisible}
+            onClose={() => setDismissedFilesPreview(toolRequest)}
             active={active}
             local={connectionMode === "local"}
             baseDir={contextFolders[0]}

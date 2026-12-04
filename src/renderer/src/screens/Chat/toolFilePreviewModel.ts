@@ -64,6 +64,21 @@ export function latestOtherTool(messages: readonly ChatMessage[]): ToolActivity 
   return null;
 }
 
+/**
+ * Key of the latest request (its prompt id) when it called any tool, else
+ * null — the preview stays open on it after the turn until dismissed.
+ */
+export function toolRequestKey(messages: readonly ChatMessage[]): string | null {
+  let called = false;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const row = messages[i];
+    if (isBubbleMessage(row) && row.role === "user" && !isAutoInjectedPrompt(row.content))
+      return called ? row.id : null;
+    if (row.kind === "tool_call") called = true;
+  }
+  return called ? "start" : null;
+}
+
 /** Only explicit file tools qualify; shell output is not file content. */
 export function latestFileTool(
   messages: readonly ChatMessage[],

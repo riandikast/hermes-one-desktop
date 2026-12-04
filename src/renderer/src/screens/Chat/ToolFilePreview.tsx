@@ -1,4 +1,5 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { ToolMascot, useActivePet, type MascotMood, type PetSheet } from "./ToolMascot";
 import { basicSetup } from "codemirror";
 import { Compartment, EditorState } from "@codemirror/state";
@@ -431,6 +432,7 @@ function PreviewTabs({
   local,
   profile,
   onShowVisualization,
+  onClose,
 }: {
   messages: readonly ChatMessage[];
   agents: readonly PreviewAgent[];
@@ -438,6 +440,8 @@ function PreviewTabs({
   local: boolean;
   profile?: string;
   onShowVisualization?: () => void;
+  /** Dismiss the pane (it otherwise stays on the last request after the turn). */
+  onClose?: () => void;
 }): React.JSX.Element | null {
   const pet = useActivePet(profile);
   const candidates = useMemo(
@@ -552,6 +556,17 @@ function PreviewTabs({
             Visualization
           </button>
         ) : null}
+        {onClose ? (
+          <button
+            type="button"
+            className="tool-file-preview-close"
+            aria-label="Close tool preview"
+            title="Close tool preview"
+            onClick={onClose}
+          >
+            <X size={14} aria-hidden />
+          </button>
+        ) : null}
       </div>
       <div
         role="tabpanel"
@@ -593,6 +608,7 @@ export function ToolFilePreview({
   profile,
   agents = EMPTY_AGENTS,
   onShowVisualization,
+  onClose,
 }: {
   messages: readonly ChatMessage[];
   agents?: readonly PreviewAgent[];
@@ -604,6 +620,8 @@ export function ToolFilePreview({
   /** Profile whose selected pet (display.pet) plays the mascot. */
   profile?: string;
   onShowVisualization?: () => void;
+  /** Dismiss the pane (it otherwise stays on the last request after the turn). */
+  onClose?: () => void;
 }): React.JSX.Element | null {
   return enabled && running && active ? (
     <PreviewTabs
@@ -613,6 +631,7 @@ export function ToolFilePreview({
       local={local}
       profile={profile}
       onShowVisualization={onShowVisualization}
+      onClose={onClose}
     />
   ) : null;
 }

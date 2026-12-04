@@ -494,3 +494,10 @@ it("animates non-file tool calls with the mascot and their command", () => {
   expect(view.container.querySelector(".tool-mascot")).not.toBeNull();
   expect(view.container.querySelector(".cm-editor")).toBeNull();
 });
+
+it("offers a close button that dismisses the kept pane", () => {
+  const onClose = vi.fn();
+  render(<ToolFilePreview {...props} onClose={onClose} />);
+  fireEvent.click(screen.getByRole("button", { name: "Close tool preview" }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
