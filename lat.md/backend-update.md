@@ -14,7 +14,7 @@ Matching SHAs alone mean current. Behind means an update is available; ahead and
 
 [[src/main/backend-update.ts#assertOfficialBackendUpdateTarget]] guards the existing CLI update path with an official origin, verified behind state and checked-out default branch.
 
-Custom origins, detached checkouts and diverged history require manual review rather than silently updating a fork or switching branches. The check itself never fetches, installs or modifies backend files. No backend updater is invoked during regression tests.
+Custom origins, named non-default branches and diverged history require manual review rather than silently updating a fork or switching branches. A detached HEAD on a verified-behind official commit is allowed: `hermes update` itself leaves the checkout detached after each update and next time parks that commit and reattaches to the default branch. The check itself never fetches, installs or modifies backend files. No backend updater is invoked during regression tests.
 
 ## Engine update progress
 

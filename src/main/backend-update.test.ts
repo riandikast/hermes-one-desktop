@@ -54,10 +54,12 @@ it("reports current only for matching official commit", async () => {
   expect(await checkBackendUpdate("install")).toMatchObject({ status: "current" });
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
-it("checks detached commits but refuses automatic detached update", async () => {
+it("permits a detached official commit verified behind the default branch, but not a diverged one", async () => {
   detached = true;
   expect(await checkBackendUpdate("install")).toMatchObject({ status: "available" });
-  await expect(assertOfficialBackendUpdateTarget("install")).rejects.toThrow("detached");
+  await expect(assertOfficialBackendUpdateTarget("install")).resolves.toBeUndefined();
+  fetchMock.mockResolvedValue({ ok: true, json: async () => ({ default_branch: "main", sha: latest, status: "diverged" }) });
+  await expect(assertOfficialBackendUpdateTarget("install")).rejects.toThrow("verified update");
 });
 it("permits only verified official default branch updates", async () => {
   await expect(assertOfficialBackendUpdateTarget("install")).resolves.toBeUndefined();

@@ -109,7 +109,8 @@ export async function assertOfficialBackendUpdateTarget(repo: string): Promise<v
   }
   const status = await checkBackendUpdate(repo);
   const branch = await backendGit(repo, ["rev-parse", "--abbrev-ref", "HEAD"]);
-  if (status.status !== "available" || branch !== status.branch) {
-    throw new Error("Automatic backend update requires the official default branch with a verified update. Review detached, custom or diverged installations manually.");
+  // `hermes update` itself leaves a detached HEAD after each update and reattaches it next time, parking that commit.
+  if (status.status !== "available" || (branch !== status.branch && branch !== "HEAD")) {
+    throw new Error(`Automatic backend update requires the official default branch (or a detached official commit) with a verified update. Review feature-branch, custom or diverged installations manually. (${status.detail})`);
   }
 }
