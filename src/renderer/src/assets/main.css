@@ -4573,13 +4573,13 @@ body:has(.shell-vibrant),
 
 /* Compact child rows: indented one step under the parent, smaller and muted. */
 .sidebar-recent-session.agent-row {
-  padding-left: 22px;
-  font-size: calc(12px * var(--font-scale));
+  padding-left: 28px;
+  font-size: calc(13px * var(--font-scale));
   color: var(--text-secondary);
 }
 
 .sidebar-recent-session.agent-row.project-child {
-  padding-left: 42px;
+  padding-left: 52px;
 }
 
 .sidebar-agent-dot {
@@ -4649,17 +4649,18 @@ body:has(.shell-vibrant),
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 12px;
   min-width: 0;
-  padding: 6px 14px;
+  padding: 7px 12px;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: 8px;
   background: none;
+  color: var(--text-primary);
 
   cursor: pointer;
   font-family: var(--font-sans);
-  font-size: calc(12px * var(--font-scale));
-  font-weight: 500;
+  font-size: calc(14px * var(--font-scale));
+  font-weight: 400;
   text-align: left;
   transition:
     background var(--transition),
@@ -4696,20 +4697,27 @@ body:has(.shell-vibrant),
   gap: 6px;
   width: 100%;
   min-width: 0;
-  padding: 2px 8px; /* official row inset: pl-2 pr-1 py-0.5 */
+  padding: 7px 12px;
   border: none;
   background: none;
-  border-radius: var(--radius-sm);
+  border-radius: 8px;
+  color: var(--text-secondary);
   cursor: pointer;
   text-align: left;
   font-family: var(--font-sans);
-  font-size: calc(13px * var(--font-scale)); /* official conversation text size (0.8125rem) */
+  font-size: calc(14px * var(--font-scale));
 
   transition: all var(--transition);
 }
 
+/* Claude-Code-style: titles line up under the folder name (12 pad + 16 icon + 12 gap). */
 .sidebar-recent-session.project-child {
-  padding-left: 28px;
+  padding-left: 40px;
+}
+
+/* No leading bullet; the filled row marks the active session. */
+.sidebar-recent-session .lucide-circle {
+  display: none;
 }
 
 .sidebar-recent-session-dot {

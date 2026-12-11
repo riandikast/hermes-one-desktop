@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Circle,
   Folder,
+  FolderOpen,
   Loader,
   MoreHorizontal,
   Pin,
@@ -2173,19 +2174,12 @@ export const SidebarRecentSessions = memo(function SidebarRecentSessions({
                           aria-expanded={projectOpen}
                           tabIndex={expanded && projectsOpen ? 0 : -1}
                         >
-                          <Folder size={13} />
-                          <span>{group.name}</span>
                           {projectOpen ? (
-                            <ChevronDown
-                              className="sidebar-recent-disclosure-icon"
-                              size={12}
-                            />
+                            <FolderOpen size={16} />
                           ) : (
-                            <ChevronRight
-                              className="sidebar-recent-disclosure-icon"
-                              size={12}
-                            />
+                            <Folder size={16} />
                           )}
+                          <span>{group.name}</span>
                         </button>
                       )}
                       <div

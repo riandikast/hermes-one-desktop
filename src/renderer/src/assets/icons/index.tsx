@@ -74,4 +74,4 @@ export { User as ProfileIcon } from "lucide-react";
 export { MoreHorizontal } from "lucide-react";
 export { Pin } from "lucide-react";
 export { PinOff } from "lucide-react";
-export { FolderInput } from "lucide-react";
+export { FolderInput, FolderOpen } from "lucide-react";
